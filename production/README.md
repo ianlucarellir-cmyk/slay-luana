@@ -103,3 +103,13 @@ Triângulos por corpo da equipe, na ordem dos retratos, sem pernas nem contorno,
 O arrasto moveu o canhão de 0 até aproximadamente 4,25 nas duas versões. A simulação de cinco segundos disparou e eliminou inimigos nas duas versões, com resultados variáveis. Houve recarga offline com kit disponível em ambos os tamanhos. Sem validação física de instalação, autonomia ou desempenho em iOS e Android.
 
 No ensaio isolado de dez renderizações com leitura síncrona de pixel, a base atingiu 4,05 quadros/s e a revisão 3,04. Invertendo a ordem, a revisão atingiu 2,58 e a base 4,03. Há regressão neste renderizador por software apesar da redução geométrica. O ensaio mede a espera pela GPU emulada e não permite prever a taxa num celular. Recomenda-se medir em aparelho antes de integrar.
+
+## Sindicato e defesa
+
+Execute `python production/bridge.py rivals` na raiz para gerar os 13 modelos originais de `production/rivals.py` com as funções de `elenco.py`. O Blender salva `production/sindicato.blend`, o render `production/review/sindicato.png` e as malhas indexadas em `sindicato.js`. Os sete chefes usam quatro modelos do elenco inimigo e três exclusivos. Os retratos são renderizados no cliente e os ângulos adicionais ficam em cache após o primeiro toque.
+
+A sede recebe escudo a partir do nível 2, limitado a 32% da vida. A Suprema quebra o escudo com dano dobrado. A partir do nível 4, o indicador lateral antecipa em 1,65 s a chegada dos reforços. O congelamento interrompe a contagem.
+
+Com `python -m http.server 8765` na raiz, execute `python production/rivals_test.py rc` com Playwright e Chromium. As imagens ficam em /tmp/rc-*.png. O teste força o aviso lateral na captura do HUD, verifica a rotação do retrato e a separação dos botões em 320 × 568, simula oito níveis com três sementes e carrega os sete chefes. As capturas em review/home-ui.png e review/galeria-ui.png mostram a versão anterior à esquerda.
+
+Na comparação com 3e7c561, o piloto automático venceu 24 de 24 nos dois casos. Na rodada final, a duração média passou de 37,6 para 40,9 s e houve dano à defesa do jogador em cinco partidas, contra zero antes. A simulação mede tempo de jogo e pode variar entre execuções. Não mede FPS ou dificuldade para jogadores humanos.

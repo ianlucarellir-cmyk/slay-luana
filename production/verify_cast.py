@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     page.context.set_offline(True)
     page.reload()
     page.wait_for_selector('#loading',state='hidden')
-    assert page.evaluate('typeof ELENCO==="object" && __slay.KIT.ok')
+    assert page.evaluate('typeof SINDICATO==="object" && typeof ELENCO==="object" && __slay.KIT.ok')
     page.evaluate('__slay.play(1);__slay.G.menuK=0')
     page.add_style_tag(content='#cv {position:fixed!important;z-index:999999!important}')
     page.evaluate('async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);window.stopArt=true}')

@@ -246,12 +246,13 @@ def leg():
     loft('Calçado',shoe,[(-.312,.065,.098,0,-.022),(-.281,.062,.094,0,-.022),(-.262,.053,.069,0,-.011),(-.246,.047,.048)],12)
     box('Fita',gold if key!='intern' else pink,0,-.069,-.267,.094,.018,.014)
 
-def export():
+def export(sections=None):
     verts={};indices=[]
     deps=bpy.context.evaluated_depsgraph_get()
     for o in collection.objects:
         if o.parent!=pivot:continue
         me=o.evaluated_get(deps).data
+        first=len(indices)
         mat=o.matrix_basis
         rgb=bytes.fromhex(me.materials[0].name)
         for t in me.loop_triangles:
@@ -261,6 +262,8 @@ def export():
                 a,b,c=mat.to_3x3()@(v.normal if me.polygons[t.polygon_index].use_smooth else t.normal)
                 packed=struct.pack('<3h3b3s',*[round(k*16000) for k in (-x,z,y)],*[round(k*127) for k in (-a,c,b)],rgb)
                 indices.append(verts.setdefault(packed,len(verts)))
+        if sections is not None and 'arm' in o:
+            sections.append([first,len(indices),o['arm']])
     raw=b''.join(verts)+struct.pack('<%dH'%len(indices),*indices)
     return [len(verts),base64.b64encode(raw).decode()]
 
@@ -275,34 +278,35 @@ cast=[
  ('produtora','814127','261622','482329','48241f','dc1958','281c2c','8c1644',dark,0),
  ('stylist','e6a47c','e6b96d','ffe196','377478','fff6e8','e8d7ca',red,red,-.045),
  ('dra','bf724d','211420','402438','682e21','272032','21192b',white,red,.016)]
-for i,(key,skin,hair,shine,iris,shirt,pants,trim,shoe,part) in enumerate(cast):
-    brow=hair if key!='stylist' else '784836'
-    collection=bpy.data.collections.new(key)
-    scene.collection.children.link(collection)
-    root=group(key)
-    root.location.x=(i-2)*.855
-    root.rotation_euler.z=(2-i)*.113
-    pivot=group('Tronco')
-    pivot.parent=root
-    face();hairdo();outfit()
-    bpy.context.view_layer.update()
-    data[key]=[export()]
-    for s in (-1,1):
-        pivot=group('Perna')
+if __name__=='__main__':
+    for i,(key,skin,hair,shine,iris,shirt,pants,trim,shoe,part) in enumerate(cast):
+        brow=hair if key!='stylist' else '784836'
+        collection=bpy.data.collections.new(key)
+        scene.collection.children.link(collection)
+        root=group(key)
+        root.location.x=(i-2)*.855
+        root.rotation_euler.z=(2-i)*.113
+        pivot=group('Tronco')
         pivot.parent=root
-        pivot.location=(s*.09,0,.34)
-        leg()
-    bpy.context.view_layer.update()
-    data[key].append(export())
-with open('../elenco.js','w') as f:
-    f.write('const ELENCO='+json.dumps(data,separators=(',',':'))+';\n')
-bpy.context.preferences.filepaths.save_version=0
-cam.data.ortho_scale=4.42
-scene.render.resolution_x=1800
-scene.render.resolution_y=700
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('elenco.blend'),compress=True)
-render('elenco',1440,550,4.42)
-for c in scene.collection.children:
-    if c.name in data and c.name!='intern':c.hide_render=True
-cam.location.x=-1.71
-render('estagiario',520,720,1.57)
+        face();hairdo();outfit()
+        bpy.context.view_layer.update()
+        data[key]=[export()]
+        for s in (-1,1):
+            pivot=group('Perna')
+            pivot.parent=root
+            pivot.location=(s*.09,0,.34)
+            leg()
+        bpy.context.view_layer.update()
+        data[key].append(export())
+    with open('../elenco.js','w') as f:
+        f.write('const ELENCO='+json.dumps(data,separators=(',',':'))+';\n')
+    bpy.context.preferences.filepaths.save_version=0
+    cam.data.ortho_scale=4.42
+    scene.render.resolution_x=1800
+    scene.render.resolution_y=700
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('elenco.blend'),compress=True)
+    render('elenco',1440,550,4.42)
+    for c in scene.collection.children:
+        if c.name in data and c.name!='intern':c.hide_render=True
+    cam.location.x=-1.71
+    render('estagiario',520,720,1.57)

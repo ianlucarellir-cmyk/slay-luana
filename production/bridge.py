@@ -30,6 +30,11 @@ def reference() -> str:
     """Render the original model in isolation."""
     return blender("--python","studio.py")[-400:]
 
+@server.tool()
+def rivals() -> str:
+    """Generate original opponents, animated sections and studio lineup."""
+    return blender("--python","rivals.py")[-450:]
+
 async def run():
     params=StdioServerParameters(command=sys.executable,args=[str(Path(__file__).resolve()),'serve'])
     async with stdio_client(params) as streams, ClientSession(*streams) as client:
