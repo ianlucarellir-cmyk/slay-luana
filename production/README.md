@@ -1,3 +1,26 @@
+# Passarela para iPhone
+
+[Antes e depois em 9:16](review/iphone.png) · [Fases](review/fases.webp) · [Cinco skins](review/skins.webp) · [Estagiário](review/estagiario.png)
+
+A comparação de 360 × 640 usa o nível 1 com câmera estabilizada, antes à esquerda (2545f11). A galeria mostra os níveis 1, 6, 11, 16, 21, 26, 31 e 35. Os testes de composição ocultam mensagens transitórias e preservam o painel de jogo. As skins usam os próprios modelos Three.js com iluminação e câmera de inspeção. O retrato individual é um render do Blender.
+
+O estagiário foi modelado como um homem jovem adulto com cabelo ondulado, cropped esportivo e corrente. O arquivo elenco.blend contém o elenco. Em atelier.blend, Palco e Estrela são os módulos do Lança-Estrelas. O jogo aplica a skin escolhida e anima o broche. Forum, Studio, Coroa, Pata, Cristal, Folha e Flor são peças dos cenários. A pista tem estampas por destino. Cada mundo recebe uma paleta própria para a sede. As peças novas são originais, sem pacotes externos.
+
+Na raiz, com o ambiente e o servidor descritos abaixo, os comandos de geração substituem os arquivos gerados. Guarde edições manuais em cópias.
+
+```sh
+python production/bridge.py scene_info build cast
+python production/iphone.py review
+python production/gestures.py
+python production/worlds.py
+python production/verify_cast.py
+sha256sum -c production/luana.sha256
+```
+
+A câmera de partida foi ajustada para retrato até 600 pontos de largura. A câmera do menu e os limites de movimento permanecem originais. O painel inferior reserva uma linha de seis habilidades com alvos de pelo menos 44 pontos. O teste em 390 × 844 simula margens de segurança. Em 360 × 640, a cena de abertura passou de 110 para 78 chamadas de desenho e de 76.781 para 77.269 triângulos. As medições são do Chromium com SwiftShader. Desempenho e instalação no Safari de um iPhone físico ainda precisam de validação.
+
+---
+
 # Elenco 3D e alinhamento urbano
 
 A [referência em quatro ângulos](review/luana-ref.png) usa uma cópia temporária do glTF original. A personagem jogável e suas texturas permanecem intactas. O [render do Blender](review/elenco.png) mostra os cinco novos modelos com subdivisão. Os [retratos do Three.js](review/elenco-jogo.png) comparam a main acima e as novas malhas de jogo abaixo. Veja também a [rua alinhada](review/cidade.png) sem HUD.
