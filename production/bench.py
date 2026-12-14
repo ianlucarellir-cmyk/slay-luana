@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     for label,html in [('base',check_output(['git','show','63ed659:index.html']).decode()),('final',Path('index.html').read_text())]:
         p=b.new_page(viewport=dict(width=390,height=780),has_touch=True)
         p.on('pageerror',lambda e: print('ERROR',e))
-        html=html.replace('window.__slay={','window.__slay={camera,UGEO,').replace('function frame(now){','function frame(now){if(window.freezeFrame)return;')
+        html=html.replace('window.__slay={','window.__slay={camera,UM,UGEO,').replace('function frame(now){','function frame(now){if(window.freezeFrame)return;')
         p.route('http://localhost:8765/',lambda route: route.fulfill(body=html,content_type='text/html'))
         p.add_init_script("let seed=81; Math.random=()=> (seed=seed*16807%2147483647)/2147483647")
         p.goto('http://localhost:8765/')
@@ -17,7 +17,7 @@ with sync_playwright() as pw:
           const a=__slay,r=a.renderer;
           a.play(1);a.G.menuK=0;
           await new Promise(requestAnimationFrame);window.freezeFrame=true;
-          const counts=Object.values(a.UGEO).map(fn=>fn().attributes.position.count/3);
+          const counts=Object.keys(a.UGEO).map(k=>{const g=a.UM[k].geometry;return (g.index||g.attributes.position).count/3;});
           const gl=r.getContext(),pixel=new Uint8Array(4);
           function draw(){
             r.render(a.scene,a.camera);

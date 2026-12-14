@@ -606,6 +606,7 @@ img.i3{display:block;object-fit:contain;pointer-events:none;-webkit-user-drag:no
 <div class="modal" id="modal" hidden></div>
 <div id="loading"><h1><span>Slay,</span><br>Luana!</h1><div class="bar"><i></i></div><p id="loadMsg"></p></div>
 
+<script src="elenco.js"></script>
 <script src="atelier.js"></script>
 <script src="vendor/three.min.js"></script>
 <script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
@@ -1103,9 +1104,16 @@ function promenade(Z,boss){
     for(const z of [2,13,18,26.5]){
       parts.push(...xf(atelier('Jardim',colors),[side*6.32,0,Z+z],0,1));
     }
+    if(shops){
+      const x=side*8.5;
+      // Both rows sit on a continuous sidewalk parallel to the runway.
+      parts.push(pt(BX(5.8,.16,30),W.city.walk,[x,-8.19,Z+15]),
+        pt(BX(.21,.22,30),'#ebd6c5',[side*11.36,-8.16,Z+15]));
+      for(let j=1;j<15;j++)parts.push(pt(BX(5.6,.015,.045),W.city.road,[x,-8.104,Z+j*2]));
+    }
     if(shops)for(const z of [7.5,24]){
       const palette=z<10?colors:{...colors,'#ef346c':side<0?'#9356c7':'#ed8555','#74bfc8':'#ffbd75'};
-      parts.push(...xf(atelier('Maison',palette),[side*8.5,-8.24,Z+z],side*.29,z<10?1.08:.96));
+      parts.push(...xf(atelier('Maison',palette),[side*8.5,-8.11,Z+z],0,z<10?1.08:.96));
     }
   }
   const geo=merge(parts);
@@ -1616,8 +1624,30 @@ EGEO.comite=()=>merge([pt(RBX(.86,.46,.36,.08,2),COL.grey,[0,.36,-.02]),pt(RBX(.
    pt(CAP(.008,.06,4,2),COL.ink,[x+.05,1.01,-.09],[0,0,Math.PI/2-.4]),pt(CAP(.008,.06,4,2),COL.ink,[x-.05,1.01,-.09],[0,0,Math.PI/2+.4]),pt(RBX(.16,.06,.02,.01,1),COL.mustard,[x,.48,-.22])])]);
 const legGeo=(()=>{const g=CAP(.064,.37,8,3);g.translate(0,-.17,0);return g;})();
 function mkInst(geo,mat,cap,shadow){const m=new THREE.InstancedMesh(geo,mat,cap);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.setColorAt(0,C('#fff'));m.count=0;m.castShadow=!!shadow;m._cap=cap;scene.add(m);return m;}
-const UM={intern:mkInst(geoIntern(),vcMat,MAX_UNITS),fashionista:mkInst(geoFashionista(),vcMat,500),produtora:mkInst(geoProdutora(),vcMat,400),stylist:mkInst(geoStylist(),vcMat,400),
-  dra:mkInst(geoDra(),vcMat,300),supreme:mkInst(geoSupreme(save.look),vcMat,16,true)};
+// Blender export: signed positions (1/16000), normals, RGB, then uint16 indices.
+const castMaterial=new THREE.MeshPhongMaterial({vertexColors:true,shininess:22,specular:0x18121b});
+const castLegs={};
+function castGeometry(key,part){
+  const [count,encoded]=ELENCO[key][part];
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)),view=new DataView(bytes.buffer);
+  const g=new THREE.BufferGeometry(),p=new Float32Array(count*3),n=new Float32Array(count*3),colors=new Float32Array(count*3);
+  for(let i=0;i<count;i++)for(let k=0;k<3;k++){
+    const j=i*3+k,b=i*12;
+    p[j]=view.getInt16(b+2*k,true)/16000;
+    n[j]=view.getInt8(b+6+k)/127;
+    colors[j]=Math.pow(bytes[b+9+k]/255,1.28);
+  }
+  for(const [name,values] of [['position',p],['normal',n],['color',colors]])g.setAttribute(name,new THREE.BufferAttribute(values,3));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes.buffer,count*12),1));
+  return g;
+}
+function actor(key,fallback,cap){
+  if(typeof ELENCO==='undefined')return mkInst(fallback(),vcMat,cap);
+  castLegs['u'+key]=mkInst(castGeometry(key,1),castMaterial,cap*2);
+  return mkInst(castGeometry(key,0),castMaterial,cap);
+}
+const UM={intern:actor('intern',geoIntern,MAX_UNITS),fashionista:actor('fashionista',geoFashionista,500),produtora:actor('produtora',geoProdutora,400),stylist:actor('stylist',geoStylist,400),
+  dra:actor('dra',geoDra,300),supreme:mkInst(geoSupreme(save.look),vcMat,16,true)};
 const EM={};for(const k in EGEO)EM[k]=mkInst(EGEO[k](),vcMat,k==='comite'||k==='rei'?80:300,k==='comite');
 const mLegs=mkInst(legGeo,toonMat({},.25),(MAX_UNITS+1200)*2);
 for(const m of[UM.supreme,EM.rei,EM.comite])addOutline(m);
@@ -2272,7 +2302,10 @@ function putChar(mesh,key,x,z,sc,ph,yaw,tint,legHex,legSy){
   const idx=cnt[key]++;if(idx>=mesh._cap||sc<=0)return;const bob=Math.abs(Math.sin(ph))*.07*sc,lift=legSy?.34*(legSy-1)*sc:0;
   D.position.set(-x,bob+lift,z);D.rotation.set(0,yaw,Math.sin(ph)*.1);D.scale.setScalar(sc);D.updateMatrix();mesh.setMatrixAt(idx,D.matrix);mesh.setColorAt(idx,tint);
   if(legHex){const lc=C(legHex);for(let s=-1;s<=1;s+=2){LG.position.set(s*.09,.34-lift/sc,0);LG.rotation.set(Math.sin(ph)*.75*s,0,0);LG.scale.set(1,legSy||1,1);LG.updateMatrix();
-    M4.multiplyMatrices(D.matrix,LG.matrix);mLegs.setMatrixAt(nLeg,M4);mLegs.setColorAt(nLeg,lc);nLeg++;}}
+    M4.multiplyMatrices(D.matrix,LG.matrix);
+    const legs=castLegs[key];
+    if(legs){const j=idx*2+(s>0?1:0);legs.setMatrixAt(j,M4);legs.setColorAt(j,tint);}
+    else{mLegs.setMatrixAt(nLeg,M4);mLegs.setColorAt(nLeg,lc);nLeg++;}}}
   D.position.set(-x,.015,z);D.rotation.set(0,0,0);D.scale.set(sc*.8,1,sc*.8);D.updateMatrix();mBlob.setMatrixAt(nBlob++,D.matrix);
 }
 let nHero=0;
@@ -2290,6 +2323,11 @@ function sync(dt){
   for(let i=nHero;i<HERO.pool.length;i++)HERO.pool[i].visible=false;
   for(const k in UM){const m=UM[k];m.count=Math.min(cnt['u'+k],m._cap);m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}
   for(const k in EM){const m=EM[k];m.count=Math.min(cnt['e'+k],m._cap);m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}
+  for(const key in castLegs){
+    const legs=castLegs[key];
+    legs.count=Math.min(legs._cap,2*cnt[key]);
+    legs.instanceMatrix.needsUpdate=legs.instanceColor.needsUpdate=true;
+  }
   mLegs.count=Math.min(nLeg,mLegs._cap);mLegs.instanceMatrix.needsUpdate=true;mLegs.instanceColor.needsUpdate=true;mBlob.count=Math.min(nBlob,mBlob._cap);mBlob.instanceMatrix.needsUpdate=true;
   let na=0;if(G){for(const p of G.proj){if(na>=400)break;D.position.set(-p.x,p.y,p.z);D.rotation.set(p.r,p.r*.7,0);D.scale.setScalar(1.1);D.updateMatrix();mAcc.setMatrixAt(na++,D.matrix);}
     for(const b of G.rain){if(na>=400)break;D.position.set(-b.x,b.y,b.z);D.rotation.set(b.r,b.r*.5,.3);D.scale.setScalar(2.2);D.updateMatrix();mAcc.setMatrixAt(na++,D.matrix);}}
@@ -2387,8 +2425,9 @@ function portrait(key,geoFn,front,legsHex,legSy){
   try{if(!pr){const c=document.createElement('canvas');c.width=c.height=192;const r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true,preserveDrawingBuffer:true});
       const s=new THREE.Scene();s.add(new THREE.HemisphereLight(0xffffff,0x9a8a90,.78));const dl=new THREE.DirectionalLight(0xffffff,.5);dl.position.set(-2,4,-5);s.add(dl);
       pr={r,s,cam:new THREE.PerspectiveCamera(30,1,.1,50)};}
-    const g=new THREE.Group(),geo=geoFn(),m=new THREE.Mesh(geo,vcMat);g.add(m);const lm=[];
-    if(legsHex){const mat=new THREE.MeshLambertMaterial({color:legsHex});lm.push(mat);for(const s of[-1,1]){const l=new THREE.Mesh(legGeo,mat);l.position.set(s*.09,.34*(legSy||1),0);l.scale.y=legSy||1;g.add(l);}m.position.y=legSy?.34*(legSy-1):0;}
+    const legs=castLegs[key],geo=legs?castGeometry(key.slice(1),0):geoFn();
+    const g=new THREE.Group(),m=new THREE.Mesh(geo,legs?castMaterial:vcMat);g.add(m);const lm=[];
+    if(legsHex){const mat=legs?castMaterial:new THREE.MeshLambertMaterial({color:legsHex});if(!legs)lm.push(mat);for(const s of[-1,1]){const l=new THREE.Mesh(legs?legs.geometry:legGeo,mat);l.position.set(s*.09,.34*(legSy||1),0);l.scale.y=legSy||1;g.add(l);}m.position.y=legSy?.34*(legSy-1):0;}
     g.rotation.y=front?-.35:Math.PI+.35;pr.s.add(g);
     const box=new THREE.Box3().setFromObject(g),sz=box.getSize(new THREE.Vector3()),ctr=box.getCenter(new THREE.Vector3()),h=Math.max(sz.y,sz.x*1.1);
     pr.cam.position.set(ctr.x,ctr.y+h*.12,ctr.z-h*2.15);pr.cam.lookAt(ctr);pr.r.render(pr.s,pr.cam);const url=pr.r.domElement.toDataURL('image/png');

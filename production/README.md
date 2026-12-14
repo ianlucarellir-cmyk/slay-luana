@@ -1,3 +1,27 @@
+# Elenco 3D e alinhamento urbano
+
+A [referência em quatro ângulos](review/luana-ref.png) usa uma cópia temporária do glTF original. A personagem jogável e suas texturas permanecem intactas. O [render do Blender](review/elenco.png) mostra os cinco novos modelos com subdivisão. Os [retratos do Three.js](review/elenco-jogo.png) comparam a main acima e as novas malhas de jogo abaixo. Veja também a [rua alinhada](review/cidade.png) sem HUD.
+
+Abra [elenco.blend](elenco.blend) no Blender 4.3. Cada coleção contém um corpo com mãos, rosto, penteado e figurino, além de duas pernas com sapatos. Os modificadores Jogo e Estúdio permitem comparar a geometria leve no viewport com as superfícies subdivididas do render. Os modelos são originais. O jogo usa cores por vértice, instâncias e a animação procedural existente. A protagonista, a forma Supreme e os adversários mantêm seus modelos. A Dra. é a unidade de apoio.
+
+Com as dependências e o servidor indicados abaixo, execute na raiz do projeto. O comando MCP recria a referência, elenco.blend e elenco.js a partir dos scripts. Salve alterações manuais em outra cópia antes de executar.
+
+```sh
+python production/bridge.py scene_info reference cast
+python production/cast.py
+python production/verify_cast.py
+python production/worlds.py
+sha256sum -c production/luana.sha256
+```
+
+O exportador empacota posição, normal e cor em 12 bytes por vértice e usa índices de 16 bits. O arquivo elenco.js entra no cache do service worker. Se faltar na inicialização, os modelos procedurais anteriores continuam disponíveis. Os testes em Chromium usam renderização por software e não medem FPS em um telefone físico.
+
+---
+
+## Histórico da primeira revisão bb07e74
+
+Os comparativos, medições e detalhes de implementação abaixo documentam a primeira revisão, anterior à remodelagem do elenco.
+
 # Slay Luana • Atelier
 
 Base `63ed659339f2664111a9c35f8701579a7f909bfc`. A comparação em [mobile](review/mobile.webp) coloca o original à esquerda. Em [desktop](review/desktop.webp) e nos [retratos](review/equipe.png), o original está acima.

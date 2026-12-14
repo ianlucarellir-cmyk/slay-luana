@@ -12,7 +12,7 @@ with sync_playwright() as pw:
         html=html.replace('window.__slay={','window.__slay={unitPortrait,')
         p.route('http://localhost:8765/',lambda route: route.fulfill(body=html,content_type='text/html'))
         p.goto('http://localhost:8765/')
-        for name in ['intern','fashionista','produtora','stylist']:
+        for name in ['intern','fashionista','produtora','stylist','dra']:
             url=p.evaluate('k=>__slay.unitPortrait(k)',name)
             Path('/tmp/'+label+name+'.png').write_bytes(b64decode(url.split(',')[1]))
         p.wait_for_selector('#loading',state='hidden',timeout=90000)
