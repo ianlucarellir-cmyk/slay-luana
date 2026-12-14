@@ -606,6 +606,7 @@ img.i3{display:block;object-fit:contain;pointer-events:none;-webkit-user-drag:no
 <div class="modal" id="modal" hidden></div>
 <div id="loading"><h1><span>Slay,</span><br>Luana!</h1><div class="bar"><i></i></div><p id="loadMsg"></p></div>
 
+<script src="atelier.js"></script>
 <script src="vendor/three.min.js"></script>
 <script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
 <script src="vendor/GLTFLoader.js"></script>
@@ -1012,7 +1013,16 @@ function segDraw(style,a,b,e){return(g,w,h)=>{
     g.fillStyle='rgba(255,255,255,.55)';for(let y=h*.36;y<h;y+=h*.5)g.fillRect(w/2-5,y,10,h*.1);}
   else{g.fillStyle=b;g.fillRect(0,0,w,h);g.fillStyle=e;g.fillRect(w*.26,0,w*.48,h);g.fillStyle='#ffcf3a';g.fillRect(w*.26-6,0,6,h);g.fillRect(w*.74,0,6,h);
     g.fillStyle='rgba(255,255,255,.12)';for(let y=0;y<h;y+=32)g.fillRect(w*.26,y,w*.48,6);}
-  g.fillStyle=e;g.fillRect(6,0,8,h);g.fillRect(w-14,0,8,h);};}
+  // Satin runway, inset gold piping and contact shade beneath the rails.
+  const sheen=g.createLinearGradient(0,0,w,0);
+  for(const [u,c] of [[0,'#240e42aa'],[.1,'#310c411f'],[.38,'#ffead51c'],[.62,'#fff5ee07'],[.9,'#310c411f'],[1,'#240e42aa']])sheen.addColorStop(u,c);
+  g.fillStyle=sheen;g.fillRect(0,0,w,h);
+  for(const x of [26,w-26]){
+    g.fillStyle=e;g.fillRect(x-1,0,2,h);
+    g.fillStyle='#fff2c6';g.fillRect(x-6,0,1,h);g.fillRect(x+5,0,1,h);
+    g.save();g.translate(x,h/2);g.scale(1,2.5);g.rotate(Math.PI/4);
+    g.fillRect(-4,-4,8,8);g.fillStyle=a;g.fillRect(-2,-2,4,4);g.restore();
+  }};}
 const winTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);for(const[x,y]of[[6,6],[38,6],[6,38],[38,38]]){g.fillStyle='#5a6a92';g.fillRect(x,y,20,22);g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x+2,y+2,6,18);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(x,y+20,20,3);}},[1,1]);
 const litTex=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#ffe2a0';for(const[x,y]of[[38,6],[6,38]])g.fillRect(x,y,20,22);},[1,1]);
 const roadTex=canvasTex(256,256,(g,w,h)=>{const C=W.city;g.fillStyle=C.walk;g.fillRect(0,0,w,h);g.fillStyle=C.road;g.fillRect(0,0,w,40);g.fillRect(0,0,40,h);
@@ -1060,6 +1070,94 @@ function kitMeshes(items,tint){const by={},out=[];for(const it of items){const g
 const kitH=id=>{const b=KIT.g[id].b;return b[4]-b[1];};
 /* cidade padrão com prédios KayKit */
 const ROOFS=[[.69,.08],[.69,.33],[.31,.33],[.94,.58],[.81,.08],[.56,.36],[.44,.06]];
+// Blender exports flat-shaded triangles in game coordinates. Keep art out of gameplay RNG.
+const atelierCache=new Map();
+function atelier(name,palette={}){
+  if(typeof ATELIER==='undefined')return [];
+  if(!atelierCache.has(name)){
+    const parts=ATELIER[name].map(([color,vertices,indices])=>{
+      const indexed=new THREE.BufferGeometry();
+      indexed.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+      indexed.setIndex(indices);
+      const geo=indexed.toNonIndexed();
+      geo.computeVertexNormals();
+      return [geo,color];
+    });
+    atelierCache.set(name,parts);
+  }
+  return atelierCache.get(name).map(([geo,c])=>[geo.clone(),palette[c]||c]);
+}
+function promenade(Z,boss){
+  if(typeof ATELIER==='undefined')return;
+  const parts=[],shops=!W.city.style;
+  for(const side of [-1,1]){
+    const colors={'#ef346c':boss?'#ed368a':side<0?'#cf326e':'#178e99',
+      '#af5266':side<0?'#bf697f':'#477594'};
+    if(G.wi>0){
+      const swatches=W.city.b;
+      colors['#af5266']=swatches[side<0?0:2];
+      colors['#ef346c']=boss?'#ed368a':swatches[side<0?1:3%swatches.length];
+      colors['#ffedac']=W.light;
+      colors['#74bfc8']=W.wall[1];
+    }
+    for(const z of [2,13,18,26.5]){
+      parts.push(...xf(atelier('Jardim',colors),[side*6.32,0,Z+z],0,1));
+    }
+    if(shops)for(const z of [7.5,24]){
+      const palette=z<10?colors:{...colors,'#ef346c':side<0?'#9356c7':'#ed8555','#74bfc8':'#ffbd75'};
+      parts.push(...xf(atelier('Maison',palette),[side*8.5,-8.24,Z+z],side*.29,z<10?1.08:.96));
+    }
+  }
+  const geo=merge(parts);
+  cityLight(geo);
+  const mesh=new THREE.Mesh(geo,vcMat);
+  mesh.receiveShadow=true;
+  track.add(mesh);
+}
+// Bake cool bounce in shadow and warm highlights on upward faces once per segment.
+function cityLight(geo){
+  const {position:p,normal:n}=geo.attributes;
+  const rgb=geo.attributes.color||new THREE.BufferAttribute(new Uint8Array(p.count*3).fill(255),3,true);
+  for(let i=0;i<p.count;i++){
+    const height=Math.min(1,Math.max(0,(p.getY(i)+8.3)/8));
+    const key=Math.max(0,.35*n.getX(i)+.75*n.getY(i)-.32*n.getZ(i));
+    const t=Math.min(1,.6*height+.55*key),j=3*i;
+    rgb.array[j]*=.6+.4*t;
+    rgb.array[j+1]*=.58+.4*t;
+    rgb.array[j+2]*=.79+.14*t;
+  }
+  geo.setAttribute('color',rgb);
+}
+// Pack distant buildings last. Cull only if both actual bounds miss the camera.
+function cityBatch(items,tint){
+  const far=it=>it[0].startsWith('building_')&&Math.abs(it[1])>=24;
+  const ordered=items.slice().sort((a,b)=>Number(far(a))-Number(far(b)));
+  const meshes=kitMeshes(ordered,tint);
+  for(const mesh of meshes){
+    const geo=mesh.geometry, pos=geo.attributes.position;
+    const boxes=[new THREE.Box3(),new THREE.Box3()];
+    const point=new THREE.Vector3();
+    let nearCount=0,vertex=0;
+    for(const it of ordered){
+      const src=KIT.g[it[0]];
+      if(!src||KIT.tex[src.k]!==mesh.material.map)continue;
+      const end=vertex+src.p.length/3;
+      if(far(it)){
+        const box=boxes[it[1]<0?0:1];
+        for(let v=vertex;v<end;v++)box.expandByPoint(point.fromBufferAttribute(pos,v));
+      }else nearCount+=src.i.length;
+      vertex=end;
+    }
+    if(vertex!==pos.count||boxes.some(b=>b.isEmpty()))continue;
+    const projection=new THREE.Matrix4(),frustum=new THREE.Frustum();
+    mesh.onBeforeRender=(renderer,scene,cam)=>{
+      projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse).multiply(mesh.matrixWorld);
+      frustum.setFromProjectionMatrix(projection);
+      geo.setDrawRange(0,frustum.intersectsBox(boxes[0])||frustum.intersectsBox(boxes[1])?geo.index.count:nearCount);
+    };
+  }
+  return meshes;
+}
 function buildKitCity(Z,z0,z1,r,boss){
   const C=W.city,GND=-8.3,gl=z1-z0,K=[],list=[],P=(g,c)=>list.push([plainGeo(g),c]);
   const gm=new THREE.MeshLambertMaterial({map:canvasTex(256,256,roadTex._d,[7,gl/20])});trackMats.push(gm);gm.map._own=true;
@@ -1068,9 +1166,14 @@ function buildKitCity(Z,z0,z1,r,boss){
   const rows=[[15.5,3.1,BL],[24,3.6,BL],[33.5,4.3,TALL]];
   for(const sd of[-1,1])rows.forEach(([rx,sc,set],ri)=>{const step=2*sc+.15;let z=z0+(ri%2?step*.5:0)+r()*1.5;
     while(z<z1-1){const id=pick(set),ry=-sd*Math.PI/2+(r()<.15?Math.PI/2*(r()<.5?1:-1):0);K.push([id,sd*rx,GND,Z+z,ry,sc,ri>1?1+r()*.35:1,pick(ROOFS)]);z+=step;}});
+  // Contact shadows blended into the existing pavement mesh batch.
+  for(const [id,x,y,z] of K){
+    if(!id.startsWith('building_'))continue;
+    P(BX(6.6,.028,6.5).translate(x+.32,GND+.045,z+.18),shade(C.walk,-.12));
+  }
   const near=sd=>sd*11.6;
   for(const sd of[-1,1]){
-    for(let z=z0+2;z<z1;z+=4.5+r()*2){const x=sd*(9.6+r()*.8),t=r();
+    for(let z=z0+2;z<z1;z+=4.5+r()*2){const x=sd*(9.6+r()*.8+(Math.min(Math.abs(z-7.5),Math.abs(z-24))<3?1.5:0)),t=r();
       if(t<.55)K.push([pick(['tree_single_A','tree_single_B']),x,GND+.25,Z+z,r()*TAU,2.4+r()*.8]);
       else K.push(['bush',x,GND,Z+z,r()*TAU,4+r()*2]);}
     for(let z=z0+5;z<z1;z+=11)K.push(['streetlight',near(sd),GND,Z+z,sd*Math.PI/2,3.6]);
@@ -1081,7 +1184,14 @@ function buildKitCity(Z,z0,z1,r,boss){
     K.push([pick(['mountain_A_grass_trees','mountain_B_grass_trees','mountain_C_grass_trees','hills_A_trees']),sd*(72+r()*10),GND-1,Z+z0+r()*gl,r()*TAU,14+r()*6]);
   }
   for(let z=z0+4;z<z1;z+=12)for(const sx of[-3.2,3.2])P(CY(.55,.75,8.3,16).translate(sx,GND+4.15-.3,Z+z),boss?'#2b0a3d':shade(W.side,-.08));
-  for(const m of kitMeshes(K,boss?'#c9a0ff':null))track.add(m);
+  for(const m of cityBatch(K,boss?'#c9a0ff':null)){
+    cityLight(m.geometry);
+    m.material=m.material.clone();
+    m.material.vertexColors=true;
+    m.material.userData.sharedAtlas=true;
+    trackMats.push(m.material);
+    track.add(m);
+  }
   const m=new THREE.Mesh(mergeUV(list),cityMat);m.receiveShadow=true;track.add(m);cityMat.emissiveIntensity=C.lit;
 }
 function buildCity(Z,z0,z1,r,boss){
@@ -1266,14 +1376,14 @@ function fireworks(dt){const on=W.city&&W.city.style==='park'&&state!=='paused';
   if(!on)for(const f of fwPool){f.t=0;f.rise=0;f.p.visible=false;f.fl.visible=false;}}
 function buildTrack(n,wi){
   track.traverse(o=>{if(o.geometry)o.geometry.dispose();});while(track.children.length)track.remove(track.children[0]);
-  for(const m of trackMats){if(m.map)m.map.dispose();m.dispose();}trackMats.length=0;floatStars.length=0;wheels.length=0;
+  for(const m of trackMats){if(m.map&&!m.userData.sharedAtlas)m.map.dispose();m.dispose();}trackMats.length=0;floatStars.length=0;wheels.length=0;
   const r=rngOf(wi*31+n*7+3),M=(o,basic)=>{const m=basic?new THREE.MeshBasicMaterial(o):new THREE.MeshLambertMaterial(o);trackMats.push(m);return m;};
   const starM=M({color:W.star,emissive:W.star,emissiveIntensity:.35});
   for(let i=0;i<n;i++){
     const Z=i*SEG,boss=G.boss&&i===n-1,v=boss?2:i%2,dl=i%2?-.05:0;
     const a=boss?'#3b1060':shade(W.lane.a,dl),b=boss?'#2b0a3d':shade(W.lane.b,dl),e=boss?'#ff2d95':W.lane.e,side=boss?'#1c0628':shade(W.side,dl*1.4);
     const z0=i===0?-22:-10,z1=44,len=z1-z0;
-    const tex=canvasTex(256,256,segDraw(['tiles','stripes','carpet'][v],a,b,e),[1,len/4]);
+    const tex=canvasTex(512,256,segDraw(['tiles','stripes','carpet'][v],a,b,e),[1,len/4]);
     const laneM=M({map:tex}),sideM=M({color:side}),padM=M({color:boss?'#4a1878':b}),railM=M({color:boss?'#ffcf3a':W.rail});
     const ln=new THREE.Mesh(BX(HALF*2,3,len),[sideM,sideM,laneM,sideM,sideM,sideM]);ln.position.set(0,-1.5,Z+z0+len/2);ln.receiveShadow=true;track.add(ln);
     const lip=new THREE.Mesh(BX(HALF*2+.3,.3,len),railM);lip.position.set(0,-3.05,Z+z0+len/2);track.add(lip);
@@ -1296,6 +1406,7 @@ function buildTrack(n,wi){
         else if(KIT.ok){g=new THREE.Mesh(kitGeo([[r()<.5?'cloud_big':'cloud_small',0,0,0,r()*TAU,1.5+r()*.7]]),cm);}
         else{const parts=[];const n=3+Math.floor(r()*3);for(let q=0;q<n;q++)parts.push(pt(IC(1.2+r()*.9,1),'#ffffff',[(q-n/2)*1.5,r()*.6,(r()-.5)*1.2]));g=new THREE.Mesh(merge(parts),cm);g.scale.y=.7;}
         g.position.set(x,y,cz);g.userData={v:dark?(r()<.5?-1:1)*(.3+r()*.3):.04*(r()<.5?-1:1),y,p:r()*6};track.add(g);floatStars.push(g);}}
+    promenade(Z,boss);
     buildCity(Z,i===0?-40:-10,48,r,boss);
   }
 }
@@ -1419,29 +1530,44 @@ const curls=(c,y=.905)=>{const P=[hairTop(c,y,.232,.5)];for(let i=0;i<9;i++){con
 const boyFace=(o={})=>faceC(.92,-.2,Object.assign({brow:'#3a2418',mouth:'#c2456a'},o));
 const ear=(s,c=COL.gold)=>pt(SP(.02,6,4),c,[s*.222,.86,0]);
 function geoIntern(){const H='#4a2c1a';return merge([
-  pt(BODY(.15,.12,.2,14),'#8fc4ff',[0,.3,0]),pt(TO(.15,.02,6,16),'#6aa8ef',[0,.5,0],[Math.PI/2,0,0]),                                 // shortinho jeans claro
-  pt(BODY(.12,.118,.1,14),SK,[0,.5,0]),pt(BODY(.135,.13,.17,14),COL.pink,[0,.58,0]),                                                 // barriguinha + cropped rosa
+  ...xf(atelier('Bolsa'),[-.055,.025,0],Math.PI, .94),
+  pt(BX(.042,.31,.026),'#8d3263',[-.04,.614,-.139],[0,0,-.65]),
+  ...['#873568','#ffbd32','#41b5b6'].map((c,i)=>pt(BX(.12,.028,.012),c,[.266+i*.007,.524-i*.04,-.096],[0,0,.18])),
+  pt(BODY(.15,.12,.2,10),'#8fc4ff',[0,.3,0]),pt(TO(.15,.02,6,16),'#6aa8ef',[0,.5,0],[Math.PI/2,0,0]),                                 // shortinho jeans claro
+  pt(BODY(.12,.118,.1,10),SK,[0,.5,0]),pt(BODY(.135,.13,.17,10),COL.pink,[0,.58,0]),                                                 // barriguinha + cropped rosa
   ...ARMS(SK,.74,.28,SK,.165),pt(CY(.05,.055,.07,8),COL.pink,[.165,.71,0],[0,0,.28]),pt(CY(.05,.055,.07,8),COL.pink,[-.165,.71,0],[0,0,-.28]),NECK(),
-  HEAD(),...quiff(H),ear(1),
+  pt(SP(.22,13,9),SK,[0,.9,0]),...quiff(H),ear(1),
   pt(RBX(.2,.26,.035,.025,1),COL.paper,[.27,.5,-.07],[0,0,.18]),pt(RBX(.16,.06,.04,.01,1),COL.pink,[.27,.6,-.08],[0,0,.18]),             // moodboard
   ...boyFace()]);}
 function geoFashionista(){const H='#17121a';return merge([
-  pt(BODY(.155,.125,.3,14),'#17121a',[0,.22,0]),pt(BODY(.14,.13,.26,14),'#2b2230',[0,.5,0]),pt(CY(.03,.03,.25,6),'#2b2230',[.08,.62,-.11],[.2,0,0]),pt(CY(.03,.03,.25,6),'#2b2230',[-.08,.62,-.11],[.2,0,0]),
+  ...atelier('Bolsa',{'#ef346c':'#613479','#ffa2b8':'#a983cd'}),
+  ...[-1,1].map(s=>pt(TO(.069,.009,3,12),COL.gold,[s*.085,.93,-.224])),
+  pt(BODY(.155,.125,.3,10),'#17121a',[0,.22,0]),pt(BODY(.14,.13,.26,10),'#2b2230',[0,.5,0]),pt(CY(.03,.03,.25,6),'#2b2230',[.08,.62,-.11],[.2,0,0]),pt(CY(.03,.03,.25,6),'#2b2230',[-.08,.62,-.11],[.2,0,0]),
+  pt(CY(.148,.15,.04,12),'#87587f',[0,.505,0]),
+  pt(BX(.06,.06,.022),COL.gold,[0,.505,-.15],[0,0,.785]),
+  pt(BX(.073,.046,.016),COL.gold,[-.3,.46,-.058]),
   ...ARMS(SK,.74,.24,SK,.165),NECK(),pt(TO(.085,.012,6,16),COL.gold,[0,.72,-.03],[Math.PI/2-.4,0,0]),pt(SP(.025,6,4),COL.gold,[0,.66,-.1]),   // corrente dourada
-  HEAD(),...fringe(H),ear(1),ear(-1),
-  ...[-1,1].flatMap(s=>[pt(CY(.068,.068,.035,16),COL.ink,[s*.085,.93,-.208],[Math.PI/2,0,0]),pt(SP(.018,6,4),'#ffffff',[s*.085+.02,.95,-.226])]),pt(CAP(.012,.06,6,2),COL.ink,[0,.935,-.215],[0,0,Math.PI/2]),
+  pt(SP(.22,13,9),SK,[0,.9,0]),...fringe(H),ear(1),ear(-1),
+  ...[-1,1].flatMap(s=>[pt(CY(.068,.068,.035,12),COL.ink,[s*.085,.93,-.208],[Math.PI/2,0,0]),pt(SP(.018,6,4),'#ffffff',[s*.085+.02,.95,-.226])]),pt(CAP(.012,.06,6,2),COL.ink,[0,.935,-.215],[0,0,Math.PI/2]),
   pt(TO(.03,.009,4,10,Math.PI),'#c2456a',[0,.832,-.204],[0,0,Math.PI]),
   pt(RBX(.18,.17,.06,.03,1),COL.cherry,[-.3,.46,-.02]),pt(TO(.07,.011,4,12,Math.PI),COL.cherry,[-.3,.55,-.02])]);}
 function geoProdutora(){const H='#6b3a22';return merge([
-  pt(BODY(.16,.13,.34,14),'#2b2230',[0,.25,0]),pt(BODY(.17,.15,.3,14),COL.pink,[0,.53,0]),pt(BODY(.1,.1,.26,12),'#17121a',[0,.55,-.06]),    // blazer rosa aberto, gola preta
-  ...ARMS(COL.pink,.76,.32,SK,.18),NECK(.78),HEAD(),...curls(H),
+  ...[-1,1].flatMap(s=>[pt(CY(.074,.074,.05,10),COL.gold,[s*.238,.9,0],[0,0,Math.PI/2]),
+    pt(CY(.054,.054,.055,10),COL.pink,[s*.243,.9,0],[0,0,Math.PI/2])]),
+  pt(BODY(.16,.13,.34,10),'#2b2230',[0,.25,0]),pt(BODY(.17,.15,.3,10),COL.pink,[0,.53,0]),pt(BODY(.1,.1,.26,12),'#17121a',[0,.55,-.06]),    // blazer rosa aberto, gola preta
+  ...[-1,1].map(s=>pt(BX(.046,.19,.032),'#ab2556',[s*.075,.644,-.145],[0,0,-s*.33])),
+  ...[0,1,2].map(i=>pt(BX(.12-i*.02,.018,.012),'#356095',[-.29,.55-i*.05,-.102],[0,0,.15])),
+  ...ARMS(COL.pink,.76,.32,SK,.18),NECK(.78),pt(SP(.22,13,9),SK,[0,.9,0]),...curls(H),
   pt(TO(.232,.02,6,18,Math.PI),'#3a3036',[0,.94,0],[0,Math.PI/2,0]),pt(SP(.05,10,8),'#3a3036',[.232,.9,0]),pt(SP(.05,10,8),'#3a3036',[-.232,.9,0]),pt(CAP(.013,.15,6,2),'#3a3036',[.18,.83,-.12],[1.2,0,.3]),pt(SP(.024,6,4),COL.cherry,[.13,.81,-.19]),
   pt(RBX(.24,.32,.035,.03,1),'#3a3036',[-.29,.5,-.06],[0,0,.15]),pt(RBX(.2,.27,.04,.02,1),'#9adfff',[-.29,.5,-.075],[0,0,.15]),...boyFace({brow:H})]);}
 function geoStylist(){const H='#f3e2a6';return merge([
-  pt(BODY(.15,.12,.3,14),'#f4eef8',[0,.22,0]),pt(BODY(.135,.125,.12,14),SK,[0,.46,0]),pt(BODY(.14,.135,.16,14),'#ffffff',[0,.6,0]),        // calça off-white, cropped branco
+  ...xf(atelier('Boina'),[.015,-.085,0],-.35,1),
+  pt(CY(.149,.151,.045,12),'#a14668',[0,.473,0]),
+  pt(BX(.075,.051,.024),COL.gold,[0,.47,-.15]),
+  pt(BODY(.15,.12,.3,10),'#f4eef8',[0,.22,0]),pt(BODY(.135,.125,.12,10),SK,[0,.46,0]),pt(BODY(.14,.135,.16,10),'#ffffff',[0,.6,0]),        // calça off-white, cropped branco
   pt(TO(.12,.045,8,16),COL.pink,[0,.75,0],[Math.PI/2,0,0]),pt(CO(.06,.16,6),COL.pink,[.06,.64,-.12],[Math.PI-.3,0,0]),                     // lenço rosa
   ...ARMS(SK,.74,.3,SK,.165),NECK(),pt(CAP(.035,.24,8,3),'#f2d36b',[-.08,.55,-.15],[0,0,.25]),                                            // fita métrica
-  HEAD(),...quiff(H,.905,1.15),ear(1),ear(-1),pt(RBX(.24,.05,.02,.02,1),'#1d1424',[0,.93,-.215]),
+  pt(SP(.22,13,9),SK,[0,.9,0]),...quiff(H,.905,1.15),ear(1),ear(-1),pt(RBX(.24,.05,.02,.02,1),'#1d1424',[0,.93,-.215]),
   pt(SP(.06,10,8),COL.paper,[.2,.42,-.05]),pt(RBX(.12,.1,.07,.03,1),COL.cherry,[-.29,.45,-.03]),...boyFace({brow:'#b98e4a'})]);}
 function geoDra(){return merge([pt(BODY(.31,.17,.68,16),COL.ink,[0,.12,0]),pt(TO(.14,.035,8,16),COL.paper,[0,.79,-.01],[Math.PI/2,0,0]),pt(CO(.08,.14,6),COL.paper,[0,.7,-.15],[Math.PI,0,0]),
   ...ARMS(COL.ink,.78,.34),NECK(.8),HEAD(),hairTop(),pt(SP(.11,12,10),HR,[0,1.1,.1]),pt(TO(.06,.015,6,12),COL.gold,[0,1.1,.07],[.4,0,0]),
