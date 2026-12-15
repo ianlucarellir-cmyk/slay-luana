@@ -716,7 +716,7 @@ const LUANA = {
 (()=>{
 const $=id=>document.getElementById(id);
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div id="err">Não foi possível carregar o motor 3D. Verifique a conexão e recarregue a página.</div>');return;}
-const TAU=Math.PI*2, HALF=5, BASE_Z=34, MAX_UNITS=220, CAMPAIGN=35;
+const TAU=Math.PI*2, HALF=5, BASE_Z=34, MAX_UNITS=220, GROUP_MAX=8, CAMPAIGN=35;
 const R=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pick=a=>a[Math.floor(Math.random()*a.length)];
 function rngOf(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -828,7 +828,7 @@ const UPS=[
  {id:'power',name:'Glamour',icon:'spark',desc:'Cada integrante causa mais dano.',max:15,base:45},
  {id:'elenco',name:'Elenco',icon:'users',desc:'Especialistas entram em campo com mais frequência.',max:10,base:60},
  {id:'supreme',name:'Luana Supreme',icon:'crown',desc:'Carrega mais rápido e chega mais poderosa.',max:10,base:55},
- {id:'wall',name:'Cordão VIP',icon:'shield',desc:'O ateliê aguenta mais invasores.',max:10,base:40},
+ {id:'wall',name:'Cordão VIP',icon:'shield',desc:'Aumenta a resistência do Cordão VIP. Não deixe os inimigos chegarem à linha de defesa.',max:10,base:40},
  {id:'comissao',name:'Comissão',icon:'percent',desc:'+10% de Fashion Coins por partida.',max:8,base:80},
 ];
 const LOOKS=[
@@ -941,7 +941,7 @@ function store(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
 const upCost=u=>Math.round(u.base*Math.pow(1.42,save.up[u.id]));
 const abLvl=id=>save.ab[id]||0;
 const abCost=id=>Math.round(140*Math.pow(1.6,Math.max(0,abLvl(id)-1)));
-function S(){const u=save.up;return{rate:5.5+u.rate*.8,power:1+u.power*.6,elenco:1-u.elenco*.06,need:Math.max(14,38-u.supreme*3),supHp:20+u.supreme*6,wall:10+u.wall*4,coin:1+u.comissao*.1};}
+function S(){const u=save.up;return{rate:5.5+u.rate*.8,power:1+u.power*.6,elenco:1-u.elenco*.06,need:Math.max(14,38-u.supreme*3),supHp:20+u.supreme*6,wall:4+Math.floor(u.wall/2),coin:1+u.comissao*.1};}
 const unitLv=k=>Math.max(1,save.units[k]||1);
 const unitMul=(k,L)=>{L=L||unitLv(k);return{hp:Math.floor((L-1)/(k==='intern'?4:3)),dmg:1+.15*(L-1),spd:1+.025*(L-1)};};
 const nick=()=>LUANA.apelidos.length?pick(LUANA.apelidos):LUANA.nome;
@@ -2297,7 +2297,7 @@ function newRun(){
   loadStage(0);
 }
 function loadStage(i,noClear){
-  G.stage=i;if(G.cats)for(const c of G.cats)c.mode='sit';G.units=[];G.enemies=[];G.proj=[];G.rain=[];G.queue=[];G.gates=[];G.walls=[];G.spinners=[];G.cannonX=0;G.spawnT=1.35;G.waveN=0;if(i&&!noClear)G.camExtra=18;G.freeze=0;G.rush=0;G.B=null;G.approveT=0;G.processT=0;
+  G.stage=i;if(G.cats)for(const c of G.cats)c.mode='sit';G.units=[];G.enemies=[];G.proj=[];G.rain=[];G.queue=[];G.gates=[];G.walls=[];G.spinners=[];G.cannonX=0;G.spawnT=2;G.waveN=0;G.roundT=0;if(i&&!noClear)G.camExtra=18;G.freeze=0;G.rush=0;G.B=null;G.approveT=0;G.processT=0;
   for(const k in G.ab)G.ab[k].cd=G.ab[k].max*.5;
   const rng=rngOf(G.lv*977+i*131+17),wi=G.wi,lv=G.lv,last=i===G.stages-1;
   const nRows=Math.min(4,2+Math.floor((lv+i)/2.5)),rows=[6.5,12,17.5,23].slice(0,nRows);
@@ -2334,10 +2334,17 @@ function shotType(){const lv=G.lv,f=S().elenco,n=++G.shotN;
   if(lv>=UT.fashionista.lv&&n%Math.max(3,Math.round(6*f))===0)return'fashionista';
   return'intern';}
 function mkUnit(t,x,z,o){const d=UT[t],hb=G.um[t]?G.um[t].hp:0;return Object.assign({t,x,z,vx:R(-.35,.35),mask:0,hp:d.hp+hb,max:d.hp+hb,ph:Math.random()*TAU,age:0,boost:false,cd:R(.2,.8),obj:false},o);}
+const mobCount=u=>u.hp<=0?0:u.t==='supreme'?1:Math.ceil(u.hp/u.max-1e-8);
+const armyCount=()=>G.units.reduce((n,u)=>n+mobCount(u),0);
+function packMob(u,n){if(u.t==='supreme'||u.t==='dra'||u.hp<=0)return 0;const k=Math.min(n,Math.max(0,GROUP_MAX-mobCount(u)));u.hp+=k*u.max;return k;}
+function removeMobs(u,n){const k=Math.min(n,mobCount(u));if(k>=mobCount(u))u.hp=0;else u.hp=Math.max(0,u.hp-k*u.max);return k;}
+function gateClone(U,u,g,ct,c,lo,hi){let left=c;const free=Math.max(0,MAX_UNITS-12-U.length);const slots=Math.min(free,left);for(let k=0;k<slots;k++){const v=mkUnit(ct,clamp(u.x+R(-.8,.8),lo,hi),u.z-R(0,.4),{mask:u.mask,vx:R(-.6,.6),age:-R(0,.14),boost:u.boost});U.push(v);left--;if(left>slots-k-1){const add=packMob(v,Math.min(GROUP_MAX-1,Math.ceil((left-(slots-k-1))/(slots-k))));left-=add;}}if(left&&u.t===ct)left-=packMob(u,left);if(left){for(let i=U.length-1;i>=0&&left;i--){const v=U[i];if(v===u||v.t!==ct||v.mask!==u.mask||v.boost!==u.boost||Math.abs(v.z-u.z)>1.4||Math.abs(v.x-g.x)>g.w/2)continue;left-=packMob(v,left);}}return c-left;}
+function defendDamage(n){if(state!=='play'||G.hp<=0)return;G.hp=Math.max(0,G.hp-n);G.lostHp=true;G.redFlash=.35;G.shake=Math.max(G.shake,.5);SFX.breach();buzz(25);if(G.hp<=0)lose();}
+function chargeFromCombat(n){if(state==='play')G.champ=Math.min(S().need,G.champ+Math.min(1.2,n*.08));}
 function fire(){
-  if(G.units.length>=MAX_UNITS)return;G.units.push(mkUnit(shotType(),G.cannonX+R(-.12,.12),1.6));
+  if(G.units.length>=MAX_UNITS-2)return;G.units.push(mkUnit(shotType(),G.cannonX+R(-.12,.12),1.6));
   if(G.approveT>0)for(let k=0;k<2&&G.units.length<MAX_UNITS;k++)G.units.push(mkUnit('intern',G.cannonX+R(-.5,.5),1.4,{age:-(k+1)*.05}));
-  G.champ=Math.min(S().need,G.champ+1);G.recoil=1;SFX.shot();
+  G.champ=Math.min(S().need,G.champ+.85);G.recoil=1;SFX.shot();
   if(firstShot){firstShot=false;$('hint').hidden=true;save.tut.drag=1;store();}
 }
 function launchSupreme(){
@@ -2359,7 +2366,7 @@ function hitHQ(damage,supreme=false){
     damage-=absorbed/factor;
     if(b.armor<=0){SFX.shield();ring(0,BASE_Z-2,6,'#71eaff',.5);big('Escudo quebrado!',0,3,BASE_Z-4);}
   }
-  b.hp-=Math.max(0,damage);b.flash=.1;
+  b.hp=Math.max(0,b.hp-Math.max(0,damage));b.flash=.1;chargeFromCombat(damage);
 }
 // A telegraphed flanking group holds its lane instead of chasing the biggest crowd.
 function flankTick(dt){
@@ -2380,7 +2387,7 @@ function flankTick(dt){
 }
 function mkEnemy(t,x,z){const d=ET[t];let hp=d.hp;if(t==='grunt'&&Math.random()<(G.lv>=25?.55:G.lv>=15?.3:0))hp=2;return{t,x,z,hp,max:hp,ph:Math.random()*TAU,age:0,hit:0,stun:0,revived:false};}
 function spawnEnemies(n){
-  const ros=ROSTER[G.wi],wave=G.waveN++,side=wave%2?1:-1,cx=G.lv===1?R(-2.5,2.5):side*3.1;n=Math.min(Math.max(0,110-G.enemies.length),n||Math.min(24,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))));
+  const ros=ROSTER[G.wi],wave=G.waveN++,side=wave%2?1:-1,cx=G.lv===1?R(-2.5,2.5):side*3.1;n=Math.min(Math.max(0,110-G.enemies.length),n||Math.min(28,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))+Math.min(6,Math.floor(G.roundT/12))));
   for(let k=0;k<n;k++){const t=Math.random()<(G.lv<3?.55:.32)?'grunt':pick(ros);const lane=G.lv<2?cx:k%4===0?-side*3.6:cx;const e=mkEnemy(t,clamp(lane+R(-.8,.8),-4.6,4.6),BASE_Z-1.6-R(0,2));if(k%4!==3&&G.lv>=2)e.flanker=true;G.enemies.push(e);}
   if(n>=4)SFX.wave();if(G.base.obj)G.base.obj.glowT=.5;
 }
@@ -2391,7 +2398,7 @@ function useAbility(id){
   else if(id==='aprovado'){G.approveT=3.5+L;SFX.unlock();big('Aprovado sem alterações',0,2.5,8);}
   else if(id==='emergency'){const n=22+L*6;for(let k=0;k<n;k++){const e=G.enemies.length?pick(G.enemies):null;G.rain.push({x:e?e.x+R(-.6,.6):R(-4.5,4.5),z:e?e.z+R(-1,1):R(10,BASE_Z-3),y:R(12,22),vy:-R(14,20),r:R(0,6)});}SFX.whoosh();big('Fashion Emergency!',0,3,14);}
   else if(id==='processinho'){G.processT=6;G.processAcc=0;SFX.gavel();big('Processinho',0,3,22);}
-  else if(id==='milhoes'){let n=0;for(const u of G.units){if(u.t==='supreme')continue;u.boost=true;u.hp+=2;u.max+=2;if(n++<120&&Math.random()<.3)burst(u.x,1,u.z,COL.gold,2,2,.08);}SFX.unlock();big('Look de Milhões',0,3,10);}
+  else if(id==='milhoes'){let n=0;for(const u of G.units){if(u.t==='supreme')continue;const amount=mobCount(u);if(!u.boost){u.boost=true;u.hp+=2*amount;u.max+=2;}if(n++<120&&Math.random()<.3)burst(u.x,1,u.z,COL.gold,2,2,.08);}SFX.unlock();big('Look de Milhões',0,3,10);}
   checkAch();hud(true);
 }
 function onKill(e){
@@ -2402,7 +2409,7 @@ function onKill(e){
   if(d.hp>=5){if(thr('heavykill',700))SFX.boom();G.shake=.6;puff(e.x,.8,e.z,3,'#f1e6c8',.6);burst(e.x,1,e.z,COL.pink,8,3);buzz(15);}
   return true;
 }
-function bossDamage(v){const B=G.B;if(!B||!B.alive||B.shieldT>0)return false;B.hp-=v;B.flash=.1;if(B.hp<=0)bossDown();return true;}
+function bossDamage(v){const B=G.B;if(!B||!B.alive||B.shieldT>0)return false;B.hp=Math.max(0,B.hp-v);B.flash=.1;chargeFromCombat(v);if(B.hp<=0)bossDown();return true;}
 function bossDown(){
   const B=G.B,bd=BD(B.kind);
   if(B.kind==='ajuste'&&B.revives<3){B.revives++;B.hp=Math.round(B.max*.55);B.shieldT=1.6;say(0,6.5,B.z,bd.lines[Math.min(B.revives-1,2)],'say boss',2);SFX.boss();spawnEnemies(8);return;}
@@ -2417,7 +2424,7 @@ function bossTick(dt){
   const B=G.B;if(!B||!B.alive)return;B.anim=Math.max(0,B.anim-dt);B.flash=Math.max(0,B.flash-dt);B.shieldT=Math.max(0,B.shieldT-dt);
   if(G.freeze>0||state!=='play')return;
   if(B.tele){B.tele.t-=dt;if(B.tele.t<=0){const T=B.tele;B.tele=null;tele.visible=false;SFX.slam();G.shake=1.2;buzz(50);ring(T.x,T.z,T.r*2.4,COL.cherry,.5);puff(T.x,.5,T.z,4,COL.paper,.6);
-      B.anim=1;let n=0;for(const u of G.units){const dx=u.x-T.x,dz=u.z-T.z;if(dx*dx+dz*dz<T.r*T.r){u.hp-=u.t==='supreme'?6:3;n++;}}if(T.z<4&&Math.abs(G.cannonX-T.x)<T.r){G.hp=Math.max(0,G.hp-2);G.lostHp=true;G.redFlash=.35;if(G.hp===0){lose();return;}}if(n)burst(T.x,.5,T.z,COL.pink,Math.min(30,n),4);big('ATAQUE!',T.x,1.5,T.z);}}
+      B.anim=1;let n=0;for(const u of G.units){const dx=u.x-T.x,dz=u.z-T.z;if(dx*dx+dz*dz<T.r*T.r){if(u.t==='supreme')u.hp-=6;else removeMobs(u,Math.max(1,Math.ceil(mobCount(u)*.6)));n++;}}if(T.z<4&&Math.abs(G.cannonX-T.x)<T.r){defendDamage(2);if(state!=='play')return;}if(n)burst(T.x,.5,T.z,COL.pink,Math.min(30,n),4);big('ATAQUE!',T.x,1.5,T.z);}}
   const advance=['urgente','briefing','premium','revisao'].includes(B.kind);const dest=advance?(B.hp/B.max<.55?17:23):B.homeZ;const step=clamp(dest-B.z,-2.8*dt,2.8*dt);B.walking=Math.abs(step)>.001;B.z+=step;if(B.walking)B.walk+=dt*9;B.strikeT-=dt;if(B.strikeT<=0&&!B.tele){B.strikeT=Math.max(3.2,5.3-G.lv*.035-B.phase*.3);B.anim=1;SFX.bossAttack();const near=G.units.filter(u=>u.hp>0&&u.z>6&&u.z<B.z-2);const target=Math.random()<.4||!near.length?{x:G.cannonX,z:2.6}:pick(near);B.tele={x:clamp(target.x,-4,4),z:clamp(target.z,2.6,B.z-2),r:2.15,t:1.5};tele.visible=true;tele.position.set(-B.tele.x,.07,B.tele.z);tele.scale.setScalar(B.tele.r*2);say(B.tele.x,2.1,B.tele.z,'DESVIE!','say boss',1.4);} B.abT-=dt;if(B.abT>0)return;const bd=BD(B.kind);B.anim=1;
   switch(B.kind){
    case 'premium':B.abT=5;for(let k=0;k<7+Math.floor(G.lv/10)&&G.enemies.length<110;k++)G.enemies.push(mkEnemy('premium',R(-3,3),B.z-2-R(0,1)));say(0,6.5,B.z,pick(bd.lines),'say boss',1.8);break;
@@ -2432,7 +2439,7 @@ function bossTick(dt){
   }
 }
 const BD=k=>G&&G.mission?Object.assign({},BOSSES[k],G.mission.boss):BOSSES[k];
-const dmgOf=(u,st)=>st.power*(u.t==='supreme'?Math.max(8,u.hp):(u.t==='produtora'?2:1)*G.um[u.t].dmg)*(u.boost?2:1);
+const dmgOf=(u,st)=>st.power*(u.t==='supreme'?Math.max(8,u.hp):mobCount(u)*(u.t==='produtora'?2:1)*G.um[u.t].dmg)*(u.boost?1.5:1);
 function update(dt){
   G.t+=dt;G.camExtra+=(0-G.camExtra)*Math.min(1,dt*2.2);
   for(const g of G.gates){g.x=g.bx+g.amp*Math.sin(G.t*g.spd+g.ph);g.flash=Math.max(0,g.flash-dt);if(g.over){g.over.t-=dt;if(g.over.t<=0){g.over=null;gateLook(g);}}}
@@ -2442,15 +2449,16 @@ function update(dt){
   G.freeze=Math.max(0,G.freeze-dt);G.approveT=Math.max(0,G.approveT-dt);G.rush=Math.max(0,G.rush-dt);
   const st=S(),px=G.cannonX;
   if(state==='play'){
+    G.roundT+=dt;
     if(holding){G.fireAcc+=dt*st.rate;while(G.fireAcc>=1){G.fireAcc-=1;fire();}}else G.fireAcc=Math.min(G.fireAcc+dt*st.rate,.95);
-    if(G.freeze<=0){flankTick(dt);G.spawnT-=dt;if(G.spawnT<=0){spawnEnemies();G.spawnT=Math.max(.85,2.75-G.lv*.055-G.stage*.18)*R(.8,1.2);}}
+    if(G.freeze<=0){flankTick(dt);G.spawnT-=dt;if(G.spawnT<=0){spawnEnemies();G.spawnT=Math.max(.8,2.85-G.lv*.05-G.stage*.16-Math.min(.85,G.roundT*.012))*R(.9,1.1);}}
     for(const k in G.ab)G.ab[k].cd=Math.max(0,G.ab[k].cd-dt);
     if(G.processT>0){G.processT-=dt;G.processAcc+=dt;if(G.processAcc>=.5){G.processAcc=0;const L=abLvl('processinho'),tB=G.B&&G.B.alive,tgt=tB?G.B:G.base;
       const v=tgt.max*(.012+L*.004);if(tB)bossDamage(v);else if(!G.base.dead){hitHQ(v);}dmgText(v,tB?G.B.z-1:BASE_Z-1.5);
       for(let k=0;k<3;k++)G.parts.push({x:G.cannonX+R(-.3,.3),y:1.5,z:1.5,vx:R(-1,1),vy:8,vz:R(18,24),life:1.6,c:C(COL.paper),sz:.3,rx:0,ry:0,vr:6,g:5,flat:true});}}
   }
   G.vx+=((G.cannonX-px)/Math.max(dt,1e-3)-G.vx)*Math.min(1,dt*10);
-  for(const q of G.queue){const k=Math.min(q.n,Math.ceil(q.rate*dt),Math.max(0,MAX_UNITS-G.units.length));for(let i=0;i<k;i++)G.units.push(mkUnit(q.t,R(q.x0,q.x1),q.z-R(0,.6),{mask:q.mask,vx:R(-.6,.6)}));q.n-=k;}
+  for(const q of G.queue){const k=Math.min(q.n,Math.ceil(q.rate*dt),Math.max(0,MAX_UNITS-12-G.units.length));for(let i=0;i<k;i++)G.units.push(mkUnit(q.t,R(q.x0,q.x1),q.z-R(0,.6),{mask:q.mask,vx:R(-.6,.6)}));q.n-=k;}
   G.queue=G.queue.filter(q=>q.n>0);
   bossTick(dt);catsTick(dt);
   const U=G.units,n0=U.length,B=G.B,bossLine=B&&B.alive?B.z-1.8:Infinity;
@@ -2459,19 +2467,19 @@ function update(dt){
     if(u.x>4.7){u.x=4.7;u.vx=-Math.abs(u.vx);}else if(u.x<-4.7){u.x=-4.7;u.vx=Math.abs(u.vx);}
     for(const g of G.gates){const bit=1<<g.id;if(u.mask&bit||pz>=g.z||u.z<g.z||Math.abs(u.x-g.x)>g.w/2)continue;u.mask|=bit;g.flash=.18;
       const op=g.over?g.over.op:g.op,lo=g.x-g.w/2+.25,hi=g.x+g.w/2-.25;
-      if(op.t==='mul'){const c=u.t==='supreme'?op.v*2:op.v-1,ct=u.t==='supreme'||u.t==='dra'?'intern':u.t;
-        const actual=Math.min(c,Math.max(0,MAX_UNITS-U.length));for(let k=0;k<actual;k++)U.push(mkUnit(ct,clamp(u.x+R(-.8,.8),lo,hi),u.z-R(0,.9),{mask:u.mask,vx:R(-.6,.6),age:-R(0,.14),boost:u.boost}));
+      if(op.t==='mul'){const c=u.t==='supreme'?op.v*2:(op.v-1)*mobCount(u),ct=u.t==='supreme'||u.t==='dra'?'intern':u.t;
+        const actual=gateClone(U,u,g,ct,c,lo,hi);
         if(actual>0)gain(g,actual,op.v);if(op.v>=10)save.stats.gate10++;}
       else if(op.t==='add'){if(!g.used){g.used=true;G.queue.push({n:op.v,t:'intern',x0:lo,x1:hi,z:g.z+.3,rate:120,mask:u.mask});gain(g,op.v,3);ring(g.x,g.z,4,COL.pink,.6);}}
-      else if(op.t==='sub'){if(u.t!=='supreme'&&g.left>0){g.left--;u.hp=0;loss(g);if(g.left===0)g.used=true;}}
-      else if(u.t!=='supreme'&&Math.random()<.5){u.hp=0;loss(g);}
+      else if(op.t==='sub'){if(u.t!=='supreme'&&g.left>0){const removed=removeMobs(u,g.left);g.left-=removed;if(removed)loss(g,removed);if(g.left===0)g.used=true;}}
+      else if(u.t!=='supreme'&&op.t==='div'){const n=mobCount(u),removed=removeMobs(u,Math.floor(n/op.v)+(n%op.v&&Math.random()<1/op.v?1:0));if(removed)loss(g,removed);}
       if(u.hp<=0)break;}
     if(u.hp<=0)continue;
     for(const w of G.walls){if(Math.abs(u.x-w.x)<w.w/2+.15&&Math.abs(u.z-w.z)<w.d/2+.1){if(u.t==='supreme'){u.hp-=dt*20;u.z=w.z-w.d/2-.1;}else{u.hp=0;if(Math.random()<.4)burst(u.x,.4,u.z-.4,COL.pink,3,2);}}}
     for(const s of G.spinners){if(u.t==='supreme')continue;const rx=u.x-s.x,rz=u.z-s.z,ca=Math.cos(s.ang),sa=Math.sin(s.ang),al=rx*ca-rz*sa,pp=rx*sa+rz*ca;
       if(Math.abs(al)<s.len/2&&Math.abs(pp)<.22){u.hp=0;if(Math.random()<.5)burst(u.x,.5,u.z,COL.pink,3,3);}}
     if(u.hp<=0)continue;
-    if(B&&B.alive&&u.z>=bossLine){if(bossDamage(dmgOf(u,st))){if(Math.random()<.25)burst(u.x,1.5+Math.random()*2,B.z-1.2,COL.pink,3,3);SFX.hit();}else if(Math.random()<.2)ring(u.x,B.z-1.6,1.2,COL.gold,.3);
+    if(B&&B.alive&&u.z>=bossLine){if(B.shieldT>0){u.z=bossLine-.15;continue;}if(bossDamage(dmgOf(u,st))){if(Math.random()<.25)burst(u.x,1.5+Math.random()*2,B.z-1.2,COL.pink,3,3);SFX.hit();}else if(Math.random()<.2)ring(u.x,B.z-1.6,1.2,COL.gold,.3);
       u.hp=0;if(u.t==='supreme'){G.shake=1;puff(u.x,2,B.z-1.6,4,COL.pinkLt,.7);}continue;}
     if(u.z>=BASE_Z-1.7&&!G.base.dead){hitHQ(dmgOf(u,st),u.t==='supreme');u.hp=0;
       if(Math.random()<(u.t==='supreme'?1:.25))burst(u.x,.6+Math.random()*2,BASE_Z-1.7,u.t==='supreme'?COL.gold:COL.pink,u.t==='supreme'?24:3,3);
@@ -2499,12 +2507,11 @@ function update(dt){
     for(let k=kz-1;k<=kz+1&&e.hp>0;k++){const a=buckets.get(k);if(!a)continue;
       for(const u of a){if(u.hp<=0)continue;const rr=re+(u.t==='supreme'?.65:.3),dx=u.x-e.x,dz=u.z-e.z,d2=dx*dx+dz*dz;
         if(d.confuse&&d2<6&&Math.random()<dt*3)u.vx=R(-3,3);
-        if(d2<rr*rr){SFX.clash();if(Math.random()<.06)SFX.attack();const m=Math.min(u.hp,e.hp);u.hp-=m;e.hp-=m;e.hit=.1;if(u.hp<=0&&Math.random()<.5)burst(u.x,.5,u.z,COL.pink,3,2.5,.09);
+        if(d2<rr*rr){SFX.clash();if(Math.random()<.06)SFX.attack();const strength=u.t==='supreme'?1.4:Math.min(2.2,1+(G.um[u.t].dmg-1)*.55);const m=Math.min(u.hp,e.hp/strength);u.hp=Math.max(0,u.hp-m);e.hp=Math.max(0,e.hp-m*strength);e.hit=.1;chargeFromCombat(m);if(u.hp<=0&&Math.random()<.5)burst(u.x,.5,u.z,COL.pink,3,2.5,.09);
           if(e.hp<=0&&onKill(e))break;}}}
-    if(e.hp>0&&e.z<=.6){const dmg=d.hp>=10?4:d.hp>=3?2:1;e.hp=0;G.hp-=dmg;G.lostHp=true;G.redFlash=.35;G.shake=Math.max(G.shake,.5);burst(e.x,.6,.6,COL.cherry,7,3);SFX.breach();buzz(25);
-      if(G.hp<=0&&state==='play'){G.hp=0;lose();}}}
+    if(e.hp>0&&e.z<=.6){const dmg=d.hp>=5?2:1;e.hp=0;burst(e.x,.6,.6,COL.cherry,7,3);defendDamage(dmg);}}
   G.units=U.filter(u=>u.hp>0&&u.z<BASE_Z+2);G.enemies=G.enemies.filter(e=>e.hp>0);
-  if(G.units.length>G.peak){G.peak=G.units.length;if(G.peak>save.stats.maxArmy)save.stats.maxArmy=G.peak;}
+  const army=armyCount();if(army>G.peak){G.peak=army;if(G.peak>save.stats.maxArmy)save.stats.maxArmy=G.peak;}
   for(const p of G.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=p.g*dt;p.rx+=p.vr*dt;p.ry+=p.vr*.7*dt;if(p.flat){p.vx*=.98;p.vz*=.98;}
     if(p.y<p.sz/2){p.y=p.sz/2;p.vy*=-.3;p.vx*=.6;p.vz*=.6;p.vr*=.5;}p.life-=dt;}
   G.parts=G.parts.filter(p=>p.life>0);
@@ -2533,7 +2540,7 @@ function stageClear(){
   for(const u of G.units){if(Math.random()<.15)burst(u.x,.5,u.z,COL.pink,2,2);u.hp=0;}
   clearFT();
   if(G.stage===G.stages-1){state='won';G.timer=2.4;SFX.win();confetti(160);banner(pick(LUANA.vitoria),'Sede do Sindicato demolida','',2300);}
-  else{state='advance';G.timer=1.1;G.travel=null;const heal=Math.min(G.maxHp-G.hp,Math.ceil(G.maxHp*.3));G.hp+=heal;banner('Base caiu!',`Etapa ${G.stage+2} de ${G.stage+2>G.stages?G.stages:G.stages}`,heal>0?`Retoque de maquiagem: +${heal} no Cordão VIP`:'Avançando o lançador…',1600);}
+  else{state='advance';G.timer=1.1;G.travel=null;const heal=Math.min(G.maxHp-G.hp,1);G.hp+=heal;banner('Base caiu!',`Etapa ${G.stage+2} de ${G.stage+2>G.stages?G.stages:G.stages}`,heal>0?`Retoque de maquiagem: +${heal} no Cordão VIP`:'Avançando o lançador…',1600);}
 }
 function lose(){state='lost';holding=false;SFX.lose();buzz([60,40,60]);banner(pick(LUANA.derrota),'O Cordão VIP foi rompido','',1400,'bad');setTimeout(()=>{if(state!=='lost')return;hideBanner();showResult(false);},1500);}
 
@@ -2559,7 +2566,7 @@ const popS=a=>a<0?0:a>=.25?1:(a<.12?.01+a/.12*1.24:1.25-(a-.12)/.13*.25);
 function sync(dt){
   nLeg=0;nBlob=0;nHero=0;for(const k in UM)cnt['u'+k]=0;for(const k in EM)cnt['e'+k]=0;
   if(G){
-    for(const u of G.units){if(u.t==='supreme'&&HERO.tpl){heroUnit(u);continue;}const d=UT[u.t];putChar(UM[u.t],'u'+u.t,u.x,u.z,d.scale*popS(u.age),u.ph,0,u.boost?BOOST:WHITE,d.legs,d.legSy);}
+    for(const u of G.units){if(u.t==='supreme'&&HERO.tpl){heroUnit(u);continue;}const d=UT[u.t];putChar(UM[u.t],'u'+u.t,u.x,u.z,d.scale*popS(u.age)*(1+.04*Math.min(5,mobCount(u)-1)),u.ph,0,u.boost?BOOST:WHITE,d.legs,d.legSy);}
     const fz=G.freeze>0;
     for(const e of G.enemies){const d=ET[e.t],st=fz||e.stun>0;putChar(EM[e.t],'e'+e.t,e.x,e.z,d.scale*popS(e.age),st?0:e.ph,rivalData[e.t]?0:Math.PI,e.hit>0?FLASH:st?FROZE:WHITE,d.legs,1);}
   }
@@ -2636,7 +2643,7 @@ const say=(x,y,z,text,cls='say',life=1.6)=>ft(x,y,z,text,cls,life,8);
 const big=(text,x,y,z)=>ft(x,y,z,text,'big',1.1,50);
 const dmgText=(v,z)=>ft(R(-1.5,1.5),3.5,z,'−'+fmt(v),'dmg',.8,60);
 function gain(g,c,v){SFX.gate(v);if(g.ft&&g.ft.life>.25&&g.ft.g===g){g.ft.n+=c;g.ft.d.textContent='+'+fmt(g.ft.n);g.ft.life=g.ft.max=.9;}else{g.ft=ft(g.x,3.6,g.z,'+'+c,'gain',.9,30);g.ft.n=c;g.ft.g=g;}}
-function loss(g){SFX.bad();if(g.ft&&g.ft.life>.25&&g.ft.g===g){g.ft.n+=1;g.ft.d.textContent='−'+g.ft.n;g.ft.life=g.ft.max=.8;}else{g.ft=ft(g.x,3.6,g.z,'−1','loss',.8,30);g.ft.n=1;g.ft.g=g;}}
+function loss(g,n=1){SFX.bad();if(g.ft&&g.ft.life>.25&&g.ft.g===g){g.ft.n+=n;g.ft.d.textContent='−'+g.ft.n;g.ft.life=g.ft.max=.8;}else{g.ft=ft(g.x,3.6,g.z,'−'+n,'loss',.8,30);g.ft.n=n;g.ft.g=g;}}
 function syncFT(dt){for(const f of FT){if(f.life<=0)continue;f.life-=dt;if(f.life<=0){f.d.hidden=true;continue;}PV.set(-f.x,f.y,f.z).project(camera);
   const k=1-f.life/f.max,sx=(PV.x*.5+.5)*VW,sy=(-PV.y*.5+.5)*VH-k*f.vy,sc=k<.12?.6+k/.12*.5:1.1-Math.min(.1,(k-.12)*.4);
   f.d.style.transform=`translate(${sx|0}px,${sy|0}px) translate(-50%,-100%) scale(${sc.toFixed(3)})`;f.d.style.opacity=f.life<.25?f.life/.25:1;}}
@@ -2671,7 +2678,7 @@ function hud(force){
     $('hpFill').style.width=G.base.armor/G.base.armorMax*100+'%';
     $('hpNum').textContent=fmt(Math.ceil(G.base.armor));
   }
-  $('wallFill').style.width=Math.max(0,G.hp/G.maxHp*100)+'%';$('armyTxt').textContent=fmt(G.units.length);
+  $('wallFill').style.width=Math.max(0,G.hp/G.maxHp*100)+'%';$('armyTxt').textContent=fmt(armyCount());
   const p=Math.round(G.champ/st.need*100),sb=$('supreme');sb.style.setProperty('--p',p);sb.classList.toggle('ready',p>=100);
   $('abil').querySelectorAll('[data-ab]').forEach(b=>{const a=G.ab[b.dataset.ab];const pc=a?Math.round((1-a.cd/a.max)*100):0;b.style.setProperty('--p',pc);const time=a&&a.cd>0?Math.ceil(a.cd)+'s':'';if(b.dataset.time!==time)b.dataset.time=time;b.classList.toggle('ready',!time);});
   $('hurt').style.opacity=Math.min(1,G.redFlash*2.5);
@@ -2961,7 +2968,7 @@ function tutTick(dt){if(!G||state!=='play')return;const T=save.tut;
   if(G.coachT>0){G.coachT-=dt;if(G.coachT<=0){hideCoach();G.slow=1;}}
   if(G.lv<=2&&!T.gate&&bannerT<=0&&G.units.some(u=>u.z>2.4)&&G.gates.length){T.gate=1;store();G.slow=.35;G.coachT=3.2;coach('Portais multiplicam!','Mire nos portais azuis (×2, ×3) para multiplicar a equipe. Fuja dos vermelhos.',{top:'calc(env(safe-area-inset-top,0px) + 150px)'});}
   if(!T.sup&&bannerT<=0&&G.champ>=S().need&&!(G.coachT>0)){T.sup=1;store();G.slow=.12;G.coachT=0;G.waitSup=true;$('supreme').classList.add('focus');
-    coach('A Luana Supreme chegou!','Toque no botão dourado para lançar a heroína. Ela passa por tudo e multiplica a equipe ×3 nos portais.',{bottom:'calc(env(safe-area-inset-bottom,0px) + 128px)',arrow:'dn',ax:'86%'});}
+    coach('A Luana Supreme chegou!','Toque no botão dourado para lançar a heroína. Ela é resistente, abre caminho e gera reforços ao atravessar portais.',{bottom:'calc(env(safe-area-inset-bottom,0px) + 128px)',arrow:'dn',ax:'86%'});}
   if(!T.ab&&Object.keys(G.ab).length&&Object.values(G.ab).some(a=>a.cd<=0)&&!(G.coachT>0)&&!G.waitSup){T.ab=1;store();G.coachT=4;
     coach('Poderes liberados!','Os botões rosa são habilidades da Luana. Toque quando estiverem prontos.',{bottom:'calc(env(safe-area-inset-bottom,0px) + 178px)',arrow:'dn',ax:'18%'});}
 }
@@ -3034,9 +3041,9 @@ let last=performance.now(),crowdQuality=0,qualityCheck=0,frameAvg=16.7;
 function idle(dt){G.t+=dt;G.shake=Math.max(0,G.shake-dt*3);for(const g of G.gates)g.x=g.bx+g.amp*Math.sin(G.t*g.spd+g.ph);for(const w of G.walls)w.x=w.bx+w.amp*Math.sin(G.t*w.spd+w.ph);for(const s of G.spinners)s.ang+=s.spd*dt;
   for(const p of G.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=p.g*dt;p.rx+=p.vr*dt;if(p.y<0){p.y=0;p.vy*=-.3;}p.life-=dt;}G.parts=G.parts.filter(p=>p.life>0);}
 function frame(now){
-  const elapsed=Math.max(0,now-last);const dt=Math.min(1/20,elapsed/1000);last=now;frameAvg=frameAvg*.95+Math.min(100,elapsed)*.05;qualityCheck+=dt;if(qualityCheck>=.75){qualityCheck=0;const crowd=G?G.units.length+G.enemies.length:0;const low=crowd>160||frameAvg>30;const high=crowd<90&&frameAvg<22;if((low&&!crowdQuality)||(high&&crowdQuality)){crowdQuality=low?1:0;renderer.setPixelRatio(Math.min(crowdQuality?1:(MOBILE?1.25:1.75),window.devicePixelRatio||1));}}
+  const elapsed=Math.max(0,now-last);const dt=Math.min(.1,elapsed/1000);last=now;frameAvg=frameAvg*.95+Math.min(100,elapsed)*.05;qualityCheck+=dt;if(qualityCheck>=.75){qualityCheck=0;const crowd=G?G.units.length+G.enemies.length:0;const low=crowd>160||frameAvg>30;const high=crowd<90&&frameAvg<22;if((low&&!crowdQuality)||(high&&crowdQuality)){crowdQuality=low?1:0;renderer.setPixelRatio(Math.min(crowdQuality?1:(MOBILE?1.25:1.75),window.devicePixelRatio||1));}}
   if(G){const target=state==='menu'?1:0;G.menuK+=(target-G.menuK)*Math.min(1,dt*(target?3:2.2));if(Math.abs(G.menuK-target)<.002)G.menuK=target;
-    if(state==='play'||state==='advance'||state==='won'||state==='lost'){tutTick(dt);update(dt*(state==='play'?G.slow||1:1));}else if(state!=='paused')idle(dt);}
+    if(state==='play'||state==='advance'||state==='won'||state==='lost'){tutTick(dt);const steps=Math.max(1,Math.ceil(dt/(1/30)));for(let i=0;i<steps;i++){if(!['play','advance','won','lost'].includes(state))break;update(dt/steps*(state==='play'?G.slow||1:1));}}else if(state!=='paused')idle(dt);}
   const pd=state==='paused'?0:dt;const tt=now/1000;for(const st of floatStars){st.rotation.y+=st.userData.v*pd;st.position.y=st.userData.y+Math.sin(tt*.8+st.userData.p)*.4;}for(const w of wheels){;w.g.rotation.x+=pd*.22;}fireworks(pd);sync(pd);placeCamera();for(const[m,o]of OUTL){o.count=m.count;o.visible=m.visible;if(o.geometry!==m.geometry)o.geometry=m.geometry;}renderer.render(scene,camera);syncFT(pd);hud();tickUI(dt);
   requestAnimationFrame(frame);
 }
