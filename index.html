@@ -716,7 +716,7 @@ const LUANA = {
 (()=>{
 const $=id=>document.getElementById(id);
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div id="err">Não foi possível carregar o motor 3D. Verifique a conexão e recarregue a página.</div>');return;}
-const TAU=Math.PI*2, HALF=5, BASE_Z=34, MAX_UNITS=1200, CAMPAIGN=35;
+const TAU=Math.PI*2, HALF=5, BASE_Z=34, MAX_UNITS=220, CAMPAIGN=35;
 const R=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pick=a=>a[Math.floor(Math.random()*a.length)];
 function rngOf(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -989,7 +989,7 @@ const cv=$('cv');let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});}
 catch(e){document.body.insertAdjacentHTML('beforeend','<div id="err">Este navegador não conseguiu iniciar o WebGL, necessário para o jogo.</div>');return;}
 const MOBILE=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<600;
-renderer.setPixelRatio(Math.min(MOBILE?1.75:2,window.devicePixelRatio||1));
+renderer.setPixelRatio(Math.min(MOBILE?1.25:1.75,window.devicePixelRatio||1));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(46,1,.5,320);
 const hemi=new THREE.HemisphereLight(0xfff4f6,0x8a7a80,.62);scene.add(hemi);
@@ -1765,7 +1765,7 @@ const blobTex=canvasTex(64,64,(g)=>{const gr=g.createRadialGradient(32,32,0,32,3
 const mBlob=mkInst(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}),MAX_UNITS+1200);mBlob.renderOrder=1;
 const accGeo=merge([pt(RBX(.32,.24,.14,.05,1),COL.cherry),pt(RBX(.33,.08,.15,.03,1),COL.cherryDk,[0,.08,0]),pt(TO(.1,.02,4,10,Math.PI),COL.gold,[0,.13,0])]);
 const mAcc=mkInst(accGeo,vcMat,400);
-const PCAP=1800;const mParts=mkInst(IC(.62,1),toonMat({},.2),PCAP);
+const PCAP=420;const mParts=mkInst(IC(.62,1),toonMat({},.2),PCAP);
 
 /* sprites, rings, telegraph */
 const puffTex=canvasTex(64,64,(g)=>{const gr=g.createRadialGradient(32,32,2,32,32,30);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.6,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);});
@@ -2308,12 +2308,12 @@ function shotType(){const lv=G.lv,f=S().elenco,n=++G.shotN;
 function mkUnit(t,x,z,o){const d=UT[t],hb=G.um[t]?G.um[t].hp:0;return Object.assign({t,x,z,vx:R(-.35,.35),mask:0,hp:d.hp+hb,max:d.hp+hb,ph:Math.random()*TAU,age:0,boost:false,cd:R(.2,.8),obj:false},o);}
 function fire(){
   if(G.units.length>=MAX_UNITS)return;G.units.push(mkUnit(shotType(),G.cannonX+R(-.12,.12),1.6));
-  if(G.approveT>0)for(let k=0;k<2;k++)G.units.push(mkUnit('intern',G.cannonX+R(-.5,.5),1.4,{age:-(k+1)*.05}));
+  if(G.approveT>0)for(let k=0;k<2&&G.units.length<MAX_UNITS;k++)G.units.push(mkUnit('intern',G.cannonX+R(-.5,.5),1.4,{age:-(k+1)*.05}));
   G.champ=Math.min(S().need,G.champ+1);G.recoil=1;SFX.shot();
   if(firstShot){firstShot=false;$('hint').hidden=true;save.tut.drag=1;store();}
 }
 function launchSupreme(){
-  if(state!=='play'||G.champ<S().need)return;if(G.waitSup){G.waitSup=false;G.slow=1;hideCoach();}const st=S();G.champ=0;G.recoil=1.8;G.shake=.5;
+  if(state!=='play'||G.champ<S().need||G.units.length>=MAX_UNITS)return;if(G.waitSup){G.waitSup=false;G.slow=1;hideCoach();}const st=S();G.champ=0;G.recoil=1.8;G.shake=.5;
   G.units.push(mkUnit('supreme',G.cannonX,1.6,{vx:0,hp:st.supHp,max:st.supHp,cd:.6}));save.stats.supreme++;
   ring(G.cannonX,1,4.5,COL.cherry,.6);puff(G.cannonX,1.2,1.8,2.4,COL.pinkLt,.5);SFX.whoosh();buzz(30);
   say(G.cannonX,3.4,2.5,pick(['Cheguei.','Pode deixar comigo.','Look de batalha: ativado.','Com licença. Vou resolver.']),'say',1.4);
@@ -2342,7 +2342,7 @@ function flankTick(dt){
     f.warning=true;
   }
   if(f.timer>0)return;
-  const count=Math.min(Math.max(0,200-G.enemies.length),G.lv<5?3:G.lv<15?5:G.lv<25?7:9);
+  const count=Math.min(Math.max(0,110-G.enemies.length),G.lv<5?3:G.lv<15?5:G.lv<25?7:9);
   for(let j=0;j<count;j++){
     const e=mkEnemy(j===0&&G.lv>=12?'fiscal':j===1&&G.lv>=10?'ajustinho':'grunt',f.side*(3.45-j*.43),BASE_Z-3-j*.34);
     e.flanker=true;
@@ -2352,7 +2352,7 @@ function flankTick(dt){
 }
 function mkEnemy(t,x,z){const d=ET[t];let hp=d.hp;if(t==='grunt'&&Math.random()<(G.lv>=25?.55:G.lv>=15?.3:0))hp=2;return{t,x,z,hp,max:hp,ph:Math.random()*TAU,age:0,hit:0,stun:0,revived:false};}
 function spawnEnemies(n){
-  const ros=ROSTER[G.wi],cx=R(-2.5,2.5);n=Math.min(Math.max(0,200-G.enemies.length),n||Math.min(24,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))));
+  const ros=ROSTER[G.wi],cx=R(-2.5,2.5);n=Math.min(Math.max(0,110-G.enemies.length),n||Math.min(24,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))));
   for(let k=0;k<n;k++){const t=Math.random()<(G.lv<3?.55:.32)?'grunt':pick(ros);const lane=G.lv<2?cx:k%3===0?-3.6:k%3===1?3.6:cx;const e=mkEnemy(t,clamp(lane+R(-.8,.8),-4.6,4.6),BASE_Z-1.6-R(0,2));if(k%3!==2&&G.lv>=2)e.flanker=true;G.enemies.push(e);}
   if(G.base.obj)G.base.obj.glowT=.5;
 }
@@ -2392,7 +2392,7 @@ function bossTick(dt){
       B.anim=1;let n=0;for(const u of G.units){const dx=u.x-T.x,dz=u.z-T.z;if(dx*dx+dz*dz<T.r*T.r){u.hp-=u.t==='supreme'?6:3;n++;}}if(T.z<4&&Math.abs(G.cannonX-T.x)<T.r){G.hp=Math.max(0,G.hp-2);G.lostHp=true;G.redFlash=.35;if(G.hp===0){lose();return;}}if(n)burst(T.x,.5,T.z,COL.pink,Math.min(30,n),4);big('ATAQUE!',T.x,1.5,T.z);}}
   const advance=['urgente','briefing','premium','revisao'].includes(B.kind);const dest=advance?(B.hp/B.max<.55?17:23):B.homeZ;const step=clamp(dest-B.z,-2.8*dt,2.8*dt);B.walking=Math.abs(step)>.001;B.z+=step;if(B.walking)B.walk+=dt*9;B.strikeT-=dt;if(B.strikeT<=0&&!B.tele){B.strikeT=Math.max(3.2,5.3-G.lv*.035-B.phase*.3);B.anim=1;const near=G.units.filter(u=>u.hp>0&&u.z>6&&u.z<B.z-2);const target=Math.random()<.4||!near.length?{x:G.cannonX,z:2.6}:pick(near);B.tele={x:clamp(target.x,-4,4),z:clamp(target.z,2.6,B.z-2),r:2.15,t:1.5};tele.visible=true;tele.position.set(-B.tele.x,.07,B.tele.z);tele.scale.setScalar(B.tele.r*2);say(B.tele.x,2.1,B.tele.z,'DESVIE!','say boss',1.4);} B.abT-=dt;if(B.abT>0)return;const bd=BD(B.kind);B.anim=1;
   switch(B.kind){
-   case 'premium':B.abT=5;for(let k=0;k<7+Math.floor(G.lv/10)&&G.enemies.length<200;k++)G.enemies.push(mkEnemy('premium',R(-3,3),B.z-2-R(0,1)));say(0,6.5,B.z,pick(bd.lines),'say boss',1.8);break;
+   case 'premium':B.abT=5;for(let k=0;k<7+Math.floor(G.lv/10)&&G.enemies.length<110;k++)G.enemies.push(mkEnemy('premium',R(-3,3),B.z-2-R(0,1)));say(0,6.5,B.z,pick(bd.lines),'say boss',1.8);break;
    case 'ajuste':B.abT=5.8;spawnEnemies(9);say(0,6.5,B.z,'Só um detalhe…','say boss',1.5);break;
    case 'briefing':B.abT=5.5;spawnEnemies(12);spawnEnemies(5);say(0,6.5,B.z,pick(bd.lines),'say boss',1.6);break;
    case 'urgente':B.abT=6.5;G.rush=3;spawnEnemies(13);say(0,6.5,B.z,'É PRA ONTEM!','say boss',1.6);break;
@@ -2524,7 +2524,7 @@ function putChar(mesh,key,x,z,sc,ph,yaw,tint,legHex,legSy){
   D.position.set(-x,.015,z);D.rotation.set(0,0,0);D.scale.set(sc*.8,1,sc*.8);D.updateMatrix();mBlob.setMatrixAt(nBlob++,D.matrix);
 }
 let nHero=0;
-function heroUnit(u){let g=HERO.pool[nHero];if(!g){g=heroClone(HERO.mats);scene.add(g);HERO.pool.push(g);}nHero++;
+function heroUnit(u){if(nHero>=8){putChar(UM.supreme,'usupreme',u.x,u.z,UT.supreme.scale*popS(u.age),u.ph,0,WHITE,null,1);return;}let g=HERO.pool[nHero];if(!g){g=heroClone(HERO.mats);scene.add(g);HERO.pool.push(g);}nHero++;
   const sc=3.7/HERO.h*popS(u.age);g.visible=sc>0;g.position.set(-u.x,Math.abs(Math.sin(u.ph))*.17,u.z);g.rotation.set(Math.sin(u.ph)*.045,Math.sin(u.ph*.5)*.15,Math.sin(u.ph)*.075);g.scale.setScalar(Math.max(.001,sc));
   if(nBlob<mBlob._cap){D.position.set(-u.x,.015,u.z);D.rotation.set(0,0,0);D.scale.set(1.9,1,1.9);D.updateMatrix();mBlob.setMatrixAt(nBlob++,D.matrix);}}
 const popS=a=>a<0?0:a>=.25?1:(a<.12?.01+a/.12*1.24:1.25-(a-.12)/.13*.25);
@@ -3002,11 +3002,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='p
 $('supreme').addEventListener('click',launchSupreme);$('pauseBtn').addEventListener('click',()=>{SFX.click();pauseMenu();});
 
 /* ===================== LOOP ===================== */
-let last=performance.now();
+let last=performance.now(),crowdQuality=0,qualityCheck=0,frameAvg=16.7;
 function idle(dt){G.t+=dt;G.shake=Math.max(0,G.shake-dt*3);for(const g of G.gates)g.x=g.bx+g.amp*Math.sin(G.t*g.spd+g.ph);for(const w of G.walls)w.x=w.bx+w.amp*Math.sin(G.t*w.spd+w.ph);for(const s of G.spinners)s.ang+=s.spd*dt;
   for(const p of G.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=p.g*dt;p.rx+=p.vr*dt;if(p.y<0){p.y=0;p.vy*=-.3;}p.life-=dt;}G.parts=G.parts.filter(p=>p.life>0);}
 function frame(now){
-  const dt=Math.min(1/30,(now-last)/1000);last=now;
+  const elapsed=Math.max(0,now-last);const dt=Math.min(1/20,elapsed/1000);last=now;frameAvg=frameAvg*.95+Math.min(100,elapsed)*.05;qualityCheck+=dt;if(qualityCheck>=.75){qualityCheck=0;const crowd=G?G.units.length+G.enemies.length:0;const low=crowd>160||frameAvg>30;const high=crowd<90&&frameAvg<22;if((low&&!crowdQuality)||(high&&crowdQuality)){crowdQuality=low?1:0;renderer.setPixelRatio(Math.min(crowdQuality?1:(MOBILE?1.25:1.75),window.devicePixelRatio||1));}}
   if(G){const target=state==='menu'?1:0;G.menuK+=(target-G.menuK)*Math.min(1,dt*(target?3:2.2));if(Math.abs(G.menuK-target)<.002)G.menuK=target;
     if(state==='play'||state==='advance'||state==='won'||state==='lost'){tutTick(dt);update(dt*(state==='play'?G.slow||1:1));}else if(state!=='paused')idle(dt);}
   const pd=state==='paused'?0:dt;const tt=now/1000;for(const st of floatStars){st.rotation.y+=st.userData.v*pd;st.position.y=st.userData.y+Math.sin(tt*.8+st.userData.p)*.4;}for(const w of wheels){;w.g.rotation.x+=pd*.22;}fireworks(pd);sync(pd);placeCamera();for(const[m,o]of OUTL){o.count=m.count;o.visible=m.visible;if(o.geometry!==m.geometry)o.geometry=m.geometry;}renderer.render(scene,camera);syncFT(pd);hud();tickUI(dt);
