@@ -2269,7 +2269,7 @@ function newRun(){
   loadStage(0);
 }
 function loadStage(i,noClear){
-  G.stage=i;if(G.cats)for(const c of G.cats)c.mode='sit';G.units=[];G.enemies=[];G.proj=[];G.rain=[];G.queue=[];G.gates=[];G.walls=[];G.spinners=[];G.cannonX=0;G.spawnT=1.5;if(i&&!noClear)G.camExtra=18;G.freeze=0;G.rush=0;G.B=null;G.approveT=0;G.processT=0;
+  G.stage=i;if(G.cats)for(const c of G.cats)c.mode='sit';G.units=[];G.enemies=[];G.proj=[];G.rain=[];G.queue=[];G.gates=[];G.walls=[];G.spinners=[];G.cannonX=0;G.spawnT=1.35;G.waveN=0;if(i&&!noClear)G.camExtra=18;G.freeze=0;G.rush=0;G.B=null;G.approveT=0;G.processT=0;
   for(const k in G.ab)G.ab[k].cd=G.ab[k].max*.5;
   const rng=rngOf(G.lv*977+i*131+17),wi=G.wi,lv=G.lv,last=i===G.stages-1;
   const nRows=Math.min(4,2+Math.floor((lv+i)/2.5)),rows=[6.5,12,17.5,23].slice(0,nRows);
@@ -2281,8 +2281,8 @@ function loadStage(i,noClear){
     if(wi>=3&&ri===nRows-1&&r<.55){mk(z,0,2.2,'mul10',2.8,1+rng()*.5);return;}
     if(wi>=2&&ri>0&&r<.18){G.spinners.push({x:rng()<.5?-2.3:2.3,z,len:4.4,ang:rng()*TAU,spd:(rng()<.5?-1:1)*(.9+wi*.08)});return;}
     if(wi>=1&&ri>0&&r<.34){const side=wallSide,mv=wi>=4&&rng()<.5;G.walls.push({z,bx:side*2.6,x:side*2.6,w:4.6,d:.9,h:1.4,amp:mv?1.2:0,spd:mv?.8+rng()*.5:0,ph:rng()*TAU});mk(z-2.6,-side*2.4,3.6,'mul2');return;}
-    if(r<.6){const left=rng()<.5,gk=good(),bk=bad();mk(z,-2.5,4.6,left?gk:bk);mk(z,2.5,4.6,left?bk:gk);}
-    else if(r<.82)mk(z,0,3.4,good(),2.6,.7+rng()*.6);else mk(z,(rng()-.5)*4.6,4,good());});
+    if(r<.6){const left=rng()<.5,gk=good(),bk=lv>=3&&ri===0?'mul2':bad();mk(z,-2.5,4.6,left?gk:bk);mk(z,2.5,4.6,left?bk:gk);}
+    else if(r<.82||lv>=3)mk(z,0,3.4,good(),2.6,.65+rng()*.65);else mk(z,(rng()-.5)*4.6,4,good());});
   const hp=Math.round(baseHp(lv)*(1+i*.25)*(lv===1?1.08:Math.min(1.85,1.24+lv*.022))),bossStage=G.boss&&last;
   // A single breakable shield per normal stage. Boss stages retain their phase shields.
   const armor=lv<2||bossStage?0:Math.round(hp*Math.min(.32,.11+.008*lv+.025*i));
@@ -2352,8 +2352,8 @@ function flankTick(dt){
 }
 function mkEnemy(t,x,z){const d=ET[t];let hp=d.hp;if(t==='grunt'&&Math.random()<(G.lv>=25?.55:G.lv>=15?.3:0))hp=2;return{t,x,z,hp,max:hp,ph:Math.random()*TAU,age:0,hit:0,stun:0,revived:false};}
 function spawnEnemies(n){
-  const ros=ROSTER[G.wi],cx=R(-2.5,2.5);n=Math.min(Math.max(0,110-G.enemies.length),n||Math.min(24,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))));
-  for(let k=0;k<n;k++){const t=Math.random()<(G.lv<3?.55:.32)?'grunt':pick(ros);const lane=G.lv<2?cx:k%3===0?-3.6:k%3===1?3.6:cx;const e=mkEnemy(t,clamp(lane+R(-.8,.8),-4.6,4.6),BASE_Z-1.6-R(0,2));if(k%3!==2&&G.lv>=2)e.flanker=true;G.enemies.push(e);}
+  const ros=ROSTER[G.wi],wave=G.waveN++,side=wave%2?1:-1,cx=G.lv===1?R(-2.5,2.5):side*3.1;n=Math.min(Math.max(0,110-G.enemies.length),n||Math.min(24,(G.lv===1?3:5)+Math.floor(Math.random()*(2+G.lv*.46+G.stage*1.6))));
+  for(let k=0;k<n;k++){const t=Math.random()<(G.lv<3?.55:.32)?'grunt':pick(ros);const lane=G.lv<2?cx:k%4===0?-side*3.6:cx;const e=mkEnemy(t,clamp(lane+R(-.8,.8),-4.6,4.6),BASE_Z-1.6-R(0,2));if(k%4!==3&&G.lv>=2)e.flanker=true;G.enemies.push(e);}
   if(G.base.obj)G.base.obj.glowT=.5;
 }
 function useAbility(id){
@@ -2422,8 +2422,8 @@ function update(dt){
       for(let k=0;k<3;k++)G.parts.push({x:G.cannonX+R(-.3,.3),y:1.5,z:1.5,vx:R(-1,1),vy:8,vz:R(18,24),life:1.6,c:C(COL.paper),sz:.3,rx:0,ry:0,vr:6,g:5,flat:true});}}
   }
   G.vx+=((G.cannonX-px)/Math.max(dt,1e-3)-G.vx)*Math.min(1,dt*10);
-  for(const q of G.queue){const k=Math.min(q.n,Math.ceil(q.rate*dt));for(let i=0;i<k&&G.units.length<MAX_UNITS;i++)G.units.push(mkUnit(q.t,R(q.x0,q.x1),q.z-R(0,.6),{mask:q.mask,vx:R(-.6,.6)}));q.n-=k;}
-  G.queue=G.queue.filter(q=>q.n>0&&G.units.length<MAX_UNITS);
+  for(const q of G.queue){const k=Math.min(q.n,Math.ceil(q.rate*dt),Math.max(0,MAX_UNITS-G.units.length));for(let i=0;i<k;i++)G.units.push(mkUnit(q.t,R(q.x0,q.x1),q.z-R(0,.6),{mask:q.mask,vx:R(-.6,.6)}));q.n-=k;}
+  G.queue=G.queue.filter(q=>q.n>0);
   bossTick(dt);catsTick(dt);
   const U=G.units,n0=U.length,B=G.B,bossLine=B&&B.alive?B.z-1.8:Infinity;
   for(let i=0;i<n0;i++){const u=U[i];if(u.hp<=0)continue;u.age+=dt;
@@ -2432,8 +2432,8 @@ function update(dt){
     for(const g of G.gates){const bit=1<<g.id;if(u.mask&bit||pz>=g.z||u.z<g.z||Math.abs(u.x-g.x)>g.w/2)continue;u.mask|=bit;g.flash=.18;
       const op=g.over?g.over.op:g.op,lo=g.x-g.w/2+.25,hi=g.x+g.w/2-.25;
       if(op.t==='mul'){const c=u.t==='supreme'?op.v*2:op.v-1,ct=u.t==='supreme'||u.t==='dra'?'intern':u.t;
-        for(let k=0;k<c&&U.length<MAX_UNITS;k++)U.push(mkUnit(ct,clamp(u.x+R(-.8,.8),lo,hi),u.z-R(0,.9),{mask:u.mask,vx:R(-.6,.6),age:-R(0,.14),boost:u.boost}));
-        gain(g,c,op.v);if(op.v>=10)save.stats.gate10++;}
+        const actual=Math.min(c,Math.max(0,MAX_UNITS-U.length));for(let k=0;k<actual;k++)U.push(mkUnit(ct,clamp(u.x+R(-.8,.8),lo,hi),u.z-R(0,.9),{mask:u.mask,vx:R(-.6,.6),age:-R(0,.14),boost:u.boost}));
+        if(actual>0)gain(g,actual,op.v);if(op.v>=10)save.stats.gate10++;}
       else if(op.t==='add'){if(!g.used){g.used=true;G.queue.push({n:op.v,t:'intern',x0:lo,x1:hi,z:g.z+.3,rate:120,mask:u.mask});gain(g,op.v,3);ring(g.x,g.z,4,COL.pink,.6);}}
       else if(op.t==='sub'){if(u.t!=='supreme'&&g.left>0){g.left--;u.hp=0;loss(g);if(g.left===0)g.used=true;}}
       else if(u.t!=='supreme'&&Math.random()<.5){u.hp=0;loss(g);}
@@ -2443,7 +2443,7 @@ function update(dt){
     for(const s of G.spinners){if(u.t==='supreme')continue;const rx=u.x-s.x,rz=u.z-s.z,ca=Math.cos(s.ang),sa=Math.sin(s.ang),al=rx*ca-rz*sa,pp=rx*sa+rz*ca;
       if(Math.abs(al)<s.len/2&&Math.abs(pp)<.22){u.hp=0;if(Math.random()<.5)burst(u.x,.5,u.z,COL.pink,3,3);}}
     if(u.hp<=0)continue;
-    if(u.z>=bossLine){if(bossDamage(dmgOf(u,st))){if(Math.random()<.25)burst(u.x,1.5+Math.random()*2,B.z-1.2,COL.pink,3,3);SFX.hit();}else if(Math.random()<.2)ring(u.x,B.z-1.6,1.2,COL.gold,.3);
+    if(B&&B.alive&&u.z>=bossLine){if(bossDamage(dmgOf(u,st))){if(Math.random()<.25)burst(u.x,1.5+Math.random()*2,B.z-1.2,COL.pink,3,3);SFX.hit();}else if(Math.random()<.2)ring(u.x,B.z-1.6,1.2,COL.gold,.3);
       u.hp=0;if(u.t==='supreme'){G.shake=1;puff(u.x,2,B.z-1.6,4,COL.pinkLt,.7);}continue;}
     if(u.z>=BASE_Z-1.7&&!G.base.dead){hitHQ(dmgOf(u,st),u.t==='supreme');u.hp=0;
       if(Math.random()<(u.t==='supreme'?1:.25))burst(u.x,.6+Math.random()*2,BASE_Z-1.7,u.t==='supreme'?COL.gold:COL.pink,u.t==='supreme'?24:3,3);
